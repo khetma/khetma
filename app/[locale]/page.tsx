@@ -13,7 +13,7 @@ import type { Locale } from '@/i18n/routing'
 import { digits } from '@/lib/format'
 import { quran } from '@/lib/quran/data'
 import { partRange, partSurahs } from '@/lib/quran/parts'
-import { appUrl } from '@/lib/server/env'
+import { appUrl, publicListOn } from '@/lib/server/env'
 import { publicPage } from '@/lib/server/seo'
 
 const JUZS = Array.from({ length: 30 }, (_, i) => i + 1)
@@ -66,6 +66,8 @@ export default function HomePage() {
         <Logo />
         <a href="#how">{t('navHow')}</a>
         <a href="#questions">{t('navQuestions')}</a>
+        {publicListOn() && <Link href="/open" className={styles.wideOnly}>{t('navOpen')}</Link>}
+        <Link href="/me">{app('mine')}</Link>
         <ThemeSwitch />
         <LanguageSwitch />
       </header>
@@ -77,6 +79,7 @@ export default function HomePage() {
             <p className={styles.lead}>{t('lead')}</p>
           </div>
           <Start />
+          {publicListOn() && <p className={styles.join}>{t('joinText')} <Link className="tap" href="/open">{t('joinLink')}</Link></p>}
           <WindowsWall hint={t('windowsHint')} label={t('windowsLabel')} juzs={juzs} />
         </section>
 
@@ -207,6 +210,7 @@ export default function HomePage() {
 
       <footer className={styles.footer}>
         <a className="tap" href="https://tanzil.net" target="_blank" rel="noopener noreferrer">{t('mushafSource')}</a>
+        {publicListOn() && <Link className="tap" href="/open">{t('navOpen')}</Link>}
         <Link className="tap" href="/about">{t('about')}</Link>
       </footer>
     </div>

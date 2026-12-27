@@ -58,6 +58,7 @@ export default async function KhatmaPage({ params }: SlugParams) {
         counts={khatma.counts}
         parts={parts}
         savedName={await readerName()}
+        listed={khatma.listing === 'public'}
       >
         <PageFooter
           path={`/${locale}/k/${slug}`}

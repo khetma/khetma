@@ -21,5 +21,6 @@ export function memo<T>(max: number) {
       return entry.value
     },
     forget: (key: string) => entries.delete(key),
+    clear: () => entries.clear(),
   }
 }

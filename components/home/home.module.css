@@ -25,7 +25,9 @@ h2 + .lead { margin-top: 10px; }
 
 .top { display: flex; align-items: center; gap: 16px; height: 84px; padding-inline: var(--pad); font-size: 15px; }
 .top > :first-child { margin-inline-end: auto; }
-.top > a[href^='#'] { padding: 10px 8px; }
+.top > a:not(:first-child) { padding: 10px 8px; }
+.join { margin-top: 6px; font-size: 17px; color: var(--soft); }
+.join a { color: var(--gold); text-decoration: underline; text-underline-offset: 5px; }
 
 .window { display: block; width: 100%; }
 .window text { font-family: var(--font-amiri), serif; font-size: 28px; text-anchor: middle; fill: var(--on-lit); }
@@ -188,7 +190,7 @@ h2 + .lead { margin-top: 10px; }
 @media (width <= 860px) {
   .home { font-size: 17px; }
   .top { height: 68px; gap: 4px; }
-  .top > a[href^='#'] { display: none; }
+  .top > a[href^='#'], .top > .wideOnly { display: none; }
 }
 @media (width <= 560px) {
   .hero { padding-top: 10px; }

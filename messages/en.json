@@ -9,7 +9,8 @@
     "share": "Share",
     "notNow": "Not now",
     "error": "Could not connect. Try again",
-    "rateLimited": "Too many tries. Wait a little and try again"
+    "rateLimited": "Too many tries. Wait a little and try again",
+    "mine": "My khatmas"
   },
   "home": {
     "metaTitle": "Group Quran khatma online for someone you have lost | Khetma",
@@ -21,7 +22,7 @@
     "for": "For",
     "namePlaceholder": "Write the name here",
     "start": "Start the khatma",
-    "promise": "Free, no account, no ads.",
+    "promise": "Free, no account needed, no ads.",
     "linkLabel": "Were you sent a link?",
     "linkPlaceholder": "Paste it here",
     "open": "Open",
@@ -86,13 +87,16 @@
     "q4": "What if someone does not finish their juz?",
     "a4": "Each claim lasts a set time, 48 hours unless you change it. If it ends before the reading is done, the juz opens again for someone else. The reader can extend it before it ends.",
     "q5": "Who can see the khatma page?",
-    "a5": "Only people who have the link. We ask search engines not to show khatma pages, because they have people's names on them.",
+    "a5": "Only people who have the link, unless whoever started it asks to show it on the page of open khatmas. We ask search engines not to show khatma pages, because they have people's names on them.",
     "q6": "Where does the Quran text come from?",
     "a6": "From the Tanzil Project, in Uthmani script and the Hafs reading, shown with no changes.",
     "endTitle": "Start a khatma for someone you love",
     "endText": "All you need is the name, and the link is ready to send.",
     "endStart": "Start a khatma",
-    "about": "Sources and privacy"
+    "about": "Sources and privacy",
+    "navOpen": "Open khatmas",
+    "joinText": "No link and nobody to start for?",
+    "joinLink": "Join an open khatma"
   },
   "part": {
     "name": "{kind, select, juz {Juz} hizb {Hizb} page {Page} other {Part}} {n}",
@@ -143,7 +147,12 @@
     "dateEmpty": "Choose a day",
     "submit": "Create khatma",
     "nameMissing": "Write the name first",
-    "metaDescription": "Start a group Quran khatma for someone you have lost. Enter their name, choose how to divide the mushaf and share the link with family and friends. Free, no sign-up."
+    "metaDescription": "Start a group Quran khatma for someone you have lost. Enter their name, choose how to divide the mushaf and share the link with family and friends. Free, no sign-up.",
+    "listed": "Who can join?",
+    "listedNo": "With the link",
+    "listedYes": "Everyone",
+    "listedNoText": "Only people you send the link to can find it.",
+    "listedYesText": "After we approve it, it appears on the page of open khatmas. Anyone can join and see the names of the readers. You can change this later."
   },
   "share": {
     "title": "It is ready",
@@ -158,7 +167,11 @@
     "copied": "Copied",
     "qr": "QR code for the khatma link",
     "print": "To print or show at the condolence",
-    "open": "Open the khatma page"
+    "open": "Open the khatma page",
+    "keepTitle": "Keep it safe",
+    "keepSignIn": "Only this browser can manage the khatma. Sign in to manage it from any device, or copy your private manage link.",
+    "keepSaved": "It is saved in your account. You can also keep the private manage link.",
+    "keepLink": "Only this browser can manage the khatma. Copy your private manage link and keep it for yourself."
   },
   "khatma": {
     "for": "A khatma for",
@@ -185,7 +198,8 @@
     "backToKhatma": "Back to the khatma",
     "nameMissing": "Write your name first",
     "tooMany": "You hold enough for now. Finish some, then come back",
-    "ended": "This khatma has ended"
+    "ended": "This khatma has ended",
+    "publicNote": "This khatma is open to everyone, so anyone can see the name you write."
   },
   "reader": {
     "title": "Reading {part}",
@@ -275,7 +289,11 @@
     "deleteText": "The khatma and every name on it are erased. The memorial page goes too, unless another khatma is on it.",
     "delete": "Delete khatma",
     "deleteConfirm": "Delete this khatma for good?",
-    "deleteConfirmText": "Its link stops working. It cannot be undone."
+    "deleteConfirmText": "Its link stops working. It cannot be undone.",
+    "listingTitle": "Who can join",
+    "listing": "{listing, select, private {Only people with the link. If you open it to everyone, anyone can join from the page of open khatmas and see the readers' names.} waiting {Waiting for approval. Until then, only people with the link can find it.} public {It is on the page of open khatmas, and anyone can join. If you correct the name or prayer, it waits for approval again.} other {It was not accepted for the page of open khatmas. It still works by link. You can correct the name or prayer and ask again.}}",
+    "listingAsk": "Open it to everyone",
+    "listingStop": "Only people with the link"
   },
   "about": {
     "title": "Sources and privacy",
@@ -288,9 +306,9 @@
     "fontsTitle": "Fonts",
     "fonts": "Amiri Quran, Amiri, Reem Kufi and IBM Plex Sans Arabic, all under the SIL Open Font License.",
     "privacyTitle": "Privacy",
-    "privacy1": "No accounts, no ads, no trackers.",
+    "privacy1": "No ads and no trackers. You do not need an account.",
     "privacy2": "We store only what you write: the name of the deceased and the prayer for them, and each reader's name, claims and place in the text.",
-    "privacy3": "Anyone with a khatma link can see the names on it. These pages are kept out of search engines.",
+    "privacy3": "Anyone with a khatma link can see the names on it. If its creator opens it to everyone, it also appears on the page of open khatmas. These pages are kept out of search engines.",
     "privacy4": "We set only the cookies needed to remember your name, your claims and your colour choice on this device.",
     "termsTitle": "Terms of use",
     "terms": "The service is free, as is, with no warranty. Do not write anything that disrespects the Quran or any person.",
@@ -298,7 +316,8 @@
     "privacy5": "Whoever created a khatma can delete it from its manage page, and any reader can remove their own name from the khatma page. Backups may keep deleted data for a limited time.",
     "privacy6": "To stop abuse we keep a scrambled form of your network address for about an hour. The address itself is not stored.",
     "contactTitle": "Contact",
-    "contact": "Write to us to report a page, or to have a name or a khatma removed. Send its link with your message."
+    "contact": "Write to us to report a page, or to have a name or a khatma removed. Send its link with your message.",
+    "privacy7": "If you choose to sign in with Google, we store your email address, the number Google gives your account, and the keys to your khatmas in encrypted form. We ask Google for nothing else. You can delete your account at any time from “My khatmas”."
   },
   "errors": {
     "notFoundTitle": "We could not find this page",
@@ -316,7 +335,8 @@
     "report": "Report this page",
     "reportSubject": "Report a khatma page",
     "device": "Continue on another device",
-    "claimedElsewhere": "Claimed in another browser?"
+    "claimedElsewhere": "Claimed in another browser?",
+    "mine": "My khatmas"
   },
   "device": {
     "title": "Continue on another device",
@@ -338,5 +358,55 @@
     "lostTitle": "This link does not work",
     "lost": "The claim may have ended, or part of the link is missing. Copy it again from where you claimed.",
     "retry": "Try again"
+  },
+  "me": {
+    "title": "My khatmas",
+    "signIn": "Continue with Google",
+    "keepTitle": "Keep them on every device",
+    "keepText": "These khatmas are saved in this browser only. Sign in and you will find them on any phone or computer. Everything also works without signing in.",
+    "browserHint": "If Google refuses inside WhatsApp, open this page in Safari or Chrome.",
+    "failed": "Signing in did not work. Try again.",
+    "signedIn": "Signed in as",
+    "signOut": "Sign out",
+    "admin": "Approve khatmas",
+    "delete": "Delete my account",
+    "deleteConfirm": "Delete your account?",
+    "deleteText": "Your email and saved khatmas are erased from the account. The khatmas themselves stay, and you can still open yours, but only from this browser.",
+    "closed": "This khatma is closed",
+    "read": "Continue {part}",
+    "open": "Open",
+    "empty": "Nothing here yet. The khatmas you start or read in will appear here.",
+    "emptyHere": "Nothing in this browser yet. The khatmas you start or read in will appear here.",
+    "start": "Start a khatma",
+    "join": "Join an open khatma"
+  },
+  "open": {
+    "title": "Open khatmas",
+    "text": "Anyone can join. Choose one, claim a part and read it.",
+    "join": "Join",
+    "joinLabel": "Join the khatma for {name}",
+    "empty": "No khatma is open to everyone right now.",
+    "start": "Start a khatma",
+    "newer": "Newer",
+    "older": "Older"
+  },
+  "admin": {
+    "title": "Approve khatmas",
+    "waiting": "Waiting for you",
+    "waitingText": "Read each name and prayer, tick the good ones, and approve them together.",
+    "public": "On the public page",
+    "publicText": "Take off anything that should not be there. It keeps working by link.",
+    "count": "{count, plural, =0 {None.} one {{n} khatma.} other {{n} khatmas.}}",
+    "all": "Select all",
+    "chosen": "{n} selected",
+    "approve": "Approve selected",
+    "refuse": "Refuse selected",
+    "remove": "Take off selected",
+    "changed": "Some changed while you were reading, so they are still in the list. Read them again.",
+    "noneWaiting": "Nothing is waiting.",
+    "nonePublic": "Nothing is public yet.",
+    "readers": "Readers:",
+    "open": "Open",
+    "openLabel": "Open the khatma for {name}"
   }
 }

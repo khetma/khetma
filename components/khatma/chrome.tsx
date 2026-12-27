@@ -45,6 +45,7 @@ export function WideBar({ back, title, end, className }: { back?: string; title?
       </div>
       <div className="flex items-center">
         {end}
+        <Link href="/me" className="flex h-11 items-center px-2 text-[15px] transition-colors hover:text-gold">{t('mine')}</Link>
         <ThemeSwitch />
         <LanguageSwitch />
       </div>

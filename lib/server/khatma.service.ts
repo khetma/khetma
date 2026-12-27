@@ -4,6 +4,7 @@ import { MAX_HELD, partCount, type Split } from '@/lib/quran/splits'
 import type { CreateInput, DetailsInput } from '@/lib/schemas'
 import { query, transaction } from './db'
 import { memo } from './memo'
+import type { Listing } from './listing.service'
 import { hashSecret, newSecret, newSlug } from './tokens'
 
 export type KhatmaStatus = 'active' | 'completed' | 'closed'
@@ -30,6 +31,7 @@ export type KhatmaView = {
   isOrganizer: boolean
   /** May correct the name and prayer, which every khatma for this person shares. */
   canEdit: boolean
+  listing: Listing
   parts: PartView[]
   counts: { total: number; done: number; reading: number; open: number }
 }
@@ -43,14 +45,14 @@ const IS_OPEN = `(status = 'open' OR (status = 'claimed' AND expires_at <= now()
 async function insertKhatma(
   client: PoolClient,
   memorialId: string,
-  settings: { split: Split; pagesPerPart: number; holdMinutes: number; targetDate: string | null },
+  settings: { split: Split; pagesPerPart: number; holdMinutes: number; targetDate: string | null; listed?: boolean },
 ) {
   const slug = newSlug()
   const organizerKey = newSecret()
   const [khatma] = await query<{ id: string }>(
-    `INSERT INTO khatmas (memorial_id, slug, split, pages_per_part, hold_minutes, target_date, organizer_key_hash)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-    [memorialId, slug, settings.split, settings.pagesPerPart, settings.holdMinutes, settings.targetDate, hashSecret(organizerKey)],
+    `INSERT INTO khatmas (memorial_id, slug, split, pages_per_part, hold_minutes, target_date, organizer_key_hash, listing)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+    [memorialId, slug, settings.split, settings.pagesPerPart, settings.holdMinutes, settings.targetDate, hashSecret(organizerKey), settings.listed ? 'waiting' : 'private'],
     client,
   )
   await query(
@@ -114,10 +116,11 @@ export async function getKhatma(
     status: KhatmaStatus
     is_organizer: boolean
     is_first: boolean
+    listing: Listing
   }>(
     `SELECT k.id, m.slug AS memorial_slug, m.name, m.gender, m.dua, k.split, k.pages_per_part, k.hold_minutes,
             k.target_date::text, k.status, COALESCE(k.organizer_key_hash = $2, false) AS is_organizer,
-            ${IS_FIRST} AS is_first
+            ${IS_FIRST} AS is_first, k.listing
      FROM khatmas k JOIN memorials m ON m.id = k.memorial_id WHERE k.slug = $1`,
     [slug, secrets.organizer ? hashSecret(secrets.organizer) : null],
   )
@@ -148,6 +151,7 @@ export async function getKhatma(
     status: khatma.status,
     isOrganizer: khatma.is_organizer,
     canEdit: khatma.is_organizer && khatma.is_first,
+    listing: khatma.listing,
     parts,
     counts: { total: parts.length, done, reading, open: parts.length - done - reading },
   }
@@ -326,13 +330,32 @@ export async function closeKhatma(slug: string, organizer: string) {
   return rows.length === 1
 }
 
-export async function updateDetails(slug: string, organizer: string, { name, gender, dua }: DetailsInput) {
-  const rows = await query(
-    `UPDATE memorials m SET name = $3, gender = $4, dua = $5 FROM khatmas k
-     WHERE k.memorial_id = m.id AND k.slug = $1 AND k.organizer_key_hash = $2 AND ${IS_FIRST} RETURNING m.id`,
-    [slug, hashSecret(organizer), name, gender, dua],
+/** A khatma on the public page, or on its way there, has to be approved again with its new text. */
+export function updateDetails(slug: string, organizer: string, { name, gender, dua }: DetailsInput): Promise<boolean> {
+  return transaction(async (client) => {
+    const [memorial] = await query<{ id: string }>(
+      `UPDATE memorials m SET name = $3, gender = $4, dua = $5 FROM khatmas k
+       WHERE k.memorial_id = m.id AND k.slug = $1 AND k.organizer_key_hash = $2 AND ${IS_FIRST} RETURNING m.id`,
+      [slug, hashSecret(organizer), name, gender, dua],
+      client,
+    )
+    if (!memorial) return false
+    await query(
+      `UPDATE khatmas SET listing_rev = listing_rev + 1, listing = CASE listing WHEN 'public' THEN 'waiting' ELSE listing END WHERE memorial_id = $1`,
+      [memorial.id],
+      client,
+    )
+    return true
+  })
+}
+
+/** The first khatma for the same person. Whoever made it decides about the person's name. */
+export async function firstKhatma(slug: string): Promise<string | null> {
+  const [row] = await query<{ slug: string }>(
+    `SELECT e.slug FROM khatmas k JOIN khatmas e ON e.memorial_id = k.memorial_id WHERE k.slug = $1 ORDER BY e.created_at, e.id LIMIT 1`,
+    [slug],
   )
-  return rows.length === 1
+  return row?.slug ?? null
 }
 
 /** Erases a khatma, and the person's page with it when no other khatma is left there. */

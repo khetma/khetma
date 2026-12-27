@@ -17,10 +17,10 @@ export function PageFooter({ path, removeNameFrom, manage, device, className }: 
 }) {
   const t = useTranslations('footer')
   const email = contactEmail()
-  if (!email && !removeNameFrom && !manage && !device) return null
   const link = 'flex min-h-11 items-center px-3 text-[15px] text-muted underline decoration-dotted underline-offset-4 hover:text-gold'
   return (
     <footer className={cn('flex flex-wrap items-center justify-center gap-x-4', className)}>
+      <Link href="/me" className={link}>{t('mine')}</Link>
       {manage && <Link href={manage} className={link}>{t('manage')}</Link>}
       {device && <Link href={device.href} className={link}>{device.holds ? t('device') : t('claimedElsewhere')}</Link>}
       {removeNameFrom && <RemoveMyName slug={removeNameFrom} />}

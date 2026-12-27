@@ -11,6 +11,7 @@ const RULES = {
   claim: { limit: 300, seconds: 600 },
   update: { limit: 3000, seconds: 600 },
   unlock: { limit: 60, seconds: 600 },
+  signIn: { limit: 200, seconds: 600 },
   audio: { limit: 1000, seconds: 600 },
 } as const
 

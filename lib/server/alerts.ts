@@ -18,6 +18,21 @@ export async function sendAlert(error: unknown, where: string): Promise<void> {
   const message = (error instanceof Error ? error.message : String(error)).slice(0, 300)
   const text = `Khetma error in ${where}: ${message}${missed ? ` (and ${missed} more since the last alert)` : ''}`
   missed = 0
+  await post(webhook, text)
+}
+
+const NOTE_MS = 60 * 60_000
+let quietNotes = 0
+
+/** Says that something waits for whoever runs the site, at most once an hour. */
+export async function sendNote(text: string): Promise<void> {
+  const webhook = process.env.ALERT_WEBHOOK_URL?.trim()
+  if (!webhook || Date.now() < quietNotes) return
+  quietNotes = Date.now() + NOTE_MS
+  await post(webhook, text)
+}
+
+async function post(webhook: string, text: string) {
   try {
     const response = await fetch(webhook, {
       method: 'POST',

@@ -23,10 +23,11 @@ type Props = {
   first: number
   parts: BoardPart[]
   savedName: string
+  listed: boolean
   onClose: () => void
 }
 
-export function ClaimSheet({ slug, split, holdMinutes, first, parts, savedName, onClose }: Props) {
+export function ClaimSheet({ slug, split, holdMinutes, first, parts, savedName, listed, onClose }: Props) {
   const t = useTranslations('claim')
   const app = useTranslations('app')
   const names = useTranslations('part')
@@ -141,7 +142,7 @@ export function ClaimSheet({ slug, split, holdMinutes, first, parts, savedName, 
             <div className="flex flex-col gap-0.5">
               <label htmlFor="reader" className="text-[15px] text-muted">{t('name')}</label>
               <Input ref={nameRef} id="reader" value={name} maxLength={40} autoComplete="given-name" aria-invalid={error?.field === 'name'} aria-describedby={error?.field === 'name' ? 'reader-once reader-error' : 'reader-once'} onChange={(event) => setName(event.target.value)} />
-              <span id="reader-once" className="pt-1.5 text-sm leading-[22px] text-muted">{t('once')}</span>
+              <span id="reader-once" className="pt-1.5 text-sm leading-[22px] text-muted">{t('once')}{listed && <span className="block text-fg">{t('publicNote')}</span>}</span>
               <FieldError id="reader-error">{error?.field === 'name' && error.text}</FieldError>
             </div>
           </>

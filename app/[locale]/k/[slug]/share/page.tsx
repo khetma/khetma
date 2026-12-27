@@ -3,11 +3,14 @@ import { getTranslations } from 'next-intl/server'
 import { ArchCard } from '@/components/khatma/arch'
 import { Hero, Page, TopBar } from '@/components/khatma/chrome'
 import { QrCode } from '@/components/khatma/qr-code'
+import { SignInButton } from '@/components/khatma/sign-in'
 import { buttonVariants, ButtonLink } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
 import { ArrowIcon } from '@/components/ui/icons'
-import { loadKhatma, type SlugParams } from '@/lib/server/page'
+import { signInOn } from '@/lib/server/env'
+import { khatmaUrl, loadKhatma, type SlugParams } from '@/lib/server/page'
 import { PRIVATE } from '@/lib/server/seo'
+import { currentAccount, organizerKey } from '@/lib/server/session'
 import { shareMessage } from '@/lib/server/share'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -21,6 +24,8 @@ export default async function SharePage({ params }: SlugParams) {
   const { url, before, after, whatsapp } = await shareMessage(locale, khatma)
   const shown = url.replace(/^https?:\/\//, '')
   const wideTitle = (await getTranslations('claim'))('backToKhatma')
+  const account = await currentAccount()
+  const manage = await getTranslations('manage')
   const qr = (
     <>
       <QrCode value={url} label={t('qr')} />
@@ -54,6 +59,14 @@ export default async function SharePage({ params }: SlugParams) {
           </div>
           <div className="mt-[22px] flex flex-col items-center gap-3.5 lg:hidden">{qr}</div>
           <ButtonLink variant="text" href={`/k/${slug}`} className="mt-6 lg:mt-3 lg:self-start lg:px-0">{t('open')}</ButtonLink>
+          {khatma.isOrganizer && (
+            <section className="mt-6 flex flex-col gap-2 border-t border-dotted border-gold pt-5 pb-4 lg:mt-5">
+              <h2 className="font-display text-[27px] leading-10">{t('keepTitle')}</h2>
+              <p className="text-base leading-7 text-soft">{account ? t('keepSaved') : signInOn() ? t('keepSignIn') : t('keepLink')}</p>
+              {!account && signInOn() && <SignInButton next={`/k/${slug}/share`} className="mt-2 self-stretch lg:self-start" />}
+              <div className="self-center lg:self-start"><CopyButton value={`${khatmaUrl(locale, slug)}/manage#${await organizerKey(slug)}`} label={manage('keyCopy')} copied={t('copied')} /></div>
+            </section>
+          )}
         </ArchCard>
         <div className="hidden shrink-0 lg:block">
           <ArchCard className="w-[366px] items-center gap-5 pt-[176px] pb-12">{qr}</ArchCard>

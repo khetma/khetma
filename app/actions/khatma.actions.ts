@@ -1,11 +1,16 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { after } from 'next/server'
 import { z } from 'zod'
 import { partRange } from '@/lib/quran/parts'
 import { partCount } from '@/lib/quran/splits'
 import { claimSchema, createSchema, detailsSchema, partSchema, readerNameSchema, slugSchema } from '@/lib/schemas'
+import { sendNote } from '@/lib/server/alerts'
+import { appUrl, publicListOn } from '@/lib/server/env'
 import * as khatmas from '@/lib/server/khatma.service'
+import { askListing } from '@/lib/server/listing.service'
+import { mayList } from '@/lib/server/page'
 import { withinLimit } from '@/lib/server/rate-limit'
 import { ensureReader, organizerKey, readerSecret, rememberOrganizer, rememberReader } from '@/lib/server/session'
 import { isSecret } from '@/lib/server/tokens'
@@ -16,11 +21,14 @@ import { isSecret } from '@/lib/server/tokens'
  */
 type Failure = { ok: false; error: 'invalid' | 'rate_limited' | 'not_allowed' }
 
+const tellAdmin = () => after(() => sendNote(`Khetma: a khatma is waiting for approval at ${appUrl()}/ar/admin`))
+
 export async function createKhatmaAction(form: FormData): Promise<{ ok: true; slug: string } | Failure> {
   const parsed = createSchema.safeParse(form instanceof FormData ? Object.fromEntries(form) : null)
   if (!parsed.success) return { ok: false, error: 'invalid' }
   if (!(await withinLimit('create'))) return { ok: false, error: 'rate_limited' }
-  const { slug, organizerKey: key } = await khatmas.createKhatma(parsed.data)
+  const { slug, organizerKey: key } = await khatmas.createKhatma({ ...parsed.data, listed: parsed.data.listed && publicListOn() })
+  if (parsed.data.listed && publicListOn()) tellAdmin()
   await rememberOrganizer(slug, key)
   return { ok: true, slug }
 }
@@ -105,6 +113,16 @@ export async function updateDetailsAction(slug: string, details: { name: string;
   const auth = await authorize(slug, 1, 'organizer')
   if (!auth) return false
   const saved = await khatmas.updateDetails(auth.slug, auth.secret, parsed.data)
+  revalidatePath('/[locale]/k/[slug]', 'layout')
+  return saved
+}
+
+/** Asks for a place on the public page, or gives it up. */
+export async function listingAction(slug: string, wanted: boolean): Promise<boolean> {
+  const auth = await authorize(slug, 1, 'organizer')
+  if (!auth || typeof wanted !== 'boolean' || (wanted && !(publicListOn() && (await mayList(auth.slug))))) return false
+  const saved = await askListing(auth.slug, auth.secret, wanted)
+  if (saved && wanted) tellAdmin()
   revalidatePath('/[locale]/k/[slug]', 'layout')
   return saved
 }

@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Families and friends of someone who has died, who want to complete the Quran together on that person's behalf. Two roles, no accounts:
+Families and friends of someone who has died, who want to complete the Quran together on that person's behalf. Two roles, and nobody needs an account:
 
 - **Organizer:** writes the name, chooses how the Quran is divided, and sends one link, usually in a family WhatsApp group.
 - **Reader:** opens the link on a phone or computer, writes their name, claims a part, reads it, and marks it done. Readers can be any age and may be recently bereaved.
@@ -19,7 +19,7 @@ Replace the copied and edited name lists families pass around in chat groups. Su
 
 ## Positioning
 
-The whole khatma lives behind one link: claiming, the Quran text itself, saved reading place, and a lasting memorial page. Free, no account, no ads.
+The whole khatma lives behind one link: claiming, the Quran text itself, saved reading place, and a lasting memorial page. Free, no account needed, no ads. Signing in with Google is optional and only keeps a person's khatmas on every device. A khatma is private unless its creator asks to open it to everyone and whoever runs the site approves.
 
 ## Operating Context
 

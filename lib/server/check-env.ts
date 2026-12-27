@@ -9,5 +9,9 @@ export function settingsProblems(env: Record<string, string | undefined>): strin
   else if (url.protocol !== 'https:' && !local) problems.push('APP_URL must start with https://')
   else if (url.origin !== address.replace(/\/$/, '')) problems.push('APP_URL must have nothing after the domain')
   if (Boolean(env.QF_CLIENT_ID) !== Boolean(env.QF_CLIENT_SECRET)) problems.push('QF_CLIENT_ID and QF_CLIENT_SECRET go together')
+  const signIn = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'AUTH_SECRET'].filter((name) => env[name]?.trim())
+  if (signIn.length % 3) problems.push('GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and AUTH_SECRET go together')
+  if (env.AUTH_SECRET?.trim() && env.AUTH_SECRET.trim().length < 32) problems.push('AUTH_SECRET is too short: make one with openssl rand -base64 32')
+  if (env.ADMIN_EMAILS?.trim() && !signIn.length) problems.push('ADMIN_EMAILS needs sign-in with Google: set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and AUTH_SECRET')
   return problems
 }

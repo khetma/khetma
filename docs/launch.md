@@ -39,7 +39,20 @@ Add your server's host and user to each command. Try it again every few months.
 
 Create a "Backend/server" app at [dev-console.quran.foundation](https://dev-console.quran.foundation) and set `QF_CLIENT_ID` and `QF_CLIENT_SECRET`. The Listen button then appears. Play a page on a phone, and check that the highlighted verse follows the voice.
 
-## 5. Test with real people
+## 5. Sign-in with Google and the public page
+
+Both are optional. Do this once the domain works.
+
+1. Open [console.cloud.google.com](https://console.cloud.google.com), create a project, and open **Google Auth Platform**.
+2. Under **Branding**, fill in the site's name, your contact email, `https://khetma.app` as the home page and `https://khetma.app/en/about` as the privacy policy.
+3. Under **Audience**, choose **External** and publish the app. While it is in testing, only people you list can sign in.
+4. Under **Clients**, create a **Web application** with exactly this redirect address: `https://khetma.app/api/auth/google/callback`.
+5. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from there, and `AUTH_SECRET` from `openssl rand -base64 32`. Keep `AUTH_SECRET` in your password manager as well: if it is lost or changed, accounts forget their khatmas.
+6. Set `ADMIN_EMAILS` to your own Google address. The page of open khatmas then exists, and **My khatmas** shows you **Approve khatmas** once you are signed in. Turn on two-step verification for that Google account.
+
+With `ALERT_WEBHOOK_URL` set, you get a message when a khatma is waiting, at most once an hour. Readers can add their names after you approve a khatma, so look at the public ones now and then too.
+
+## 6. Test with real people
 
 - [ ] One whole khatma with 5 to 10 relatives, at least one of them older, on iPhone and Android.
 - [ ] Open the link from inside WhatsApp, claim a part, close WhatsApp, come back: the claim is still yours.
@@ -50,13 +63,15 @@ Create a "Backend/server" app at [dev-console.quran.foundation](https://dev-cons
 - [ ] Go through starting, claiming and reading with VoiceOver on (Settings, Accessibility).
 - [ ] Someone with knowledge of the Quran checks the page display, the prayers and the Arabic texts.
 
-## 6. When it is live
+- [ ] Sign in with Google on a phone and on a computer: the same khatmas are in **My khatmas**. Try it from inside WhatsApp too.
+
+## 7. When it is live
 
 - Add the site to [Google Search Console](https://search.google.com/search-console), confirm it through your domain's DNS, and submit `/sitemap.xml`.
 - Send the link to yourself on WhatsApp and check the preview picture.
 - Use `node scripts/stats.mjs` in the container to see how much it is used.
 
-## 7. Making the repository public
+## 8. Making the repository public
 
 - On GitHub, turn on private vulnerability reporting, secret scanning with push protection, and Dependabot alerts.
 - Protect `main` so that changes need the CI check to pass.

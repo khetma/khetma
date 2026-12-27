@@ -23,12 +23,18 @@ export const createSchema = z.object({
   split: z.enum(SPLITS),
   pagesPerPart: z.coerce.number().int().min(1).max(40),
   holdMinutes: z.coerce.number().int().min(60).max(86_400),
+  listed: z.enum(['yes', 'no']).default('no').transform((value) => value === 'yes'),
   targetDate: z.union([z.literal(''), z.iso.date()]).transform((value) => value || null),
 })
 export type CreateInput = z.infer<typeof createSchema>
 
 export const detailsSchema = createSchema.pick({ name: true, gender: true, dua: true })
 export type DetailsInput = z.infer<typeof detailsSchema>
+
+export const reviewSchema = z.object({
+  seen: z.array(z.object({ slug: slugSchema, rev: z.number().int().min(0).max(2_147_483_647) })).min(1).max(100),
+  answer: z.enum(['public', 'refused']),
+})
 
 export const claimSchema = z.object({
   slug: slugSchema,

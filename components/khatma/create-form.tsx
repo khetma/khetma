@@ -32,7 +32,7 @@ function Stepper({ text, big, more, less, onMore, onLess }: {
   )
 }
 
-export function CreateForm() {
+export function CreateForm({ canList }: { canList: boolean }) {
   const t = useTranslations('create')
   const app = useTranslations('app')
   const khatma = useTranslations('khatma')
@@ -50,6 +50,7 @@ export function CreateForm() {
   const [hold, setHold] = useState<'24' | '48' | '72' | 'custom'>('48')
   const [unit, setUnit] = useState<keyof typeof UNITS>('days')
   const [amount, setAmount] = useState(2)
+  const [listed, setListed] = useState<'no' | 'yes'>('no')
   const [date, setDate] = useState('')
   const nameRef = useRef<HTMLInputElement>(null)
 
@@ -78,6 +79,7 @@ export function CreateForm() {
     form.set('pagesPerPart', String(split === 'custom' ? pages : 1))
     form.set('holdMinutes', String(holdMinutes))
     form.set('targetDate', date)
+    form.set('listed', listed)
     startTransition(async () => {
       try {
         const result = await callAction(() => createKhatmaAction(form))
@@ -202,6 +204,13 @@ export function CreateForm() {
           />
         </div>
       </div>
+
+      {canList && (
+        <div>
+          <Choices label={t('listed')} value={listed} onChange={setListed} options={[{ value: 'no', label: t('listedNo') }, { value: 'yes', label: t('listedYes') }]} />
+          <p className="pt-3 text-[15px] leading-6 text-muted">{listed === 'yes' ? t('listedYesText') : t('listedNoText')}</p>
+        </div>
+      )}
 
       <div className="pt-2">
         <Button type="submit" arrow disabled={pending} aria-busy={pending} className="w-full">{t('submit')}</Button>

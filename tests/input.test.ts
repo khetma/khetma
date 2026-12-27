@@ -9,6 +9,8 @@ import { settingsProblems } from '@/lib/server/check-env'
 import { memo } from '@/lib/server/memo'
 import { clientAddress } from '@/lib/server/rate-limit'
 import { sharedPage, sitemapEntries } from '@/lib/server/seo'
+import { newAttempt, packAttempt, readIdToken, safePath, sameState, unpackAttempt } from '@/lib/server/google'
+import { seal, unseal } from '@/lib/server/seal'
 import { hashSecret, isSecret, khatmaSecret, newSecret, newSlug } from '@/lib/server/tokens'
 
 describe('text people type', () => {
@@ -27,6 +29,43 @@ describe('text people type', () => {
     for (const bad of [{ holdMinutes: '5' }, { split: 'all' }, { pagesPerPart: '0' }, { targetDate: '2026-13-40' }, { name: ' ' }]) {
       expect(createSchema.safeParse({ ...good, ...bad }).success).toBe(false)
     }
+  })
+})
+
+describe('sign-in with Google', () => {
+  const token = (claims: object) => `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.x`
+  const good = { iss: 'https://accounts.google.com', aud: 'app', exp: 2000, nonce: 'n', email_verified: true, sub: '123', email: 'A@Example.com' }
+  it('accepts only a fresh token, for this site, this attempt and a checked address', () => {
+    expect(readIdToken(token(good), 'app', 'n', 1_000_000)).toEqual({ id: '123', email: 'a@example.com' })
+    for (const bad of [{ iss: 'https://evil.example' }, { aud: 'other' }, { exp: 999 }, { nonce: 'm' }, { email_verified: false }, { email_verified: 'false' }, { sub: '' }, { email: undefined }])
+      expect(readIdToken(token({ ...good, ...bad }), 'app', 'n', 1_000_000)).toBeNull()
+    expect(readIdToken('nonsense', 'app', 'n')).toBeNull()
+  })
+  it('comes back only to a page of this site, and only with the state it left with', () => {
+    expect(safePath('/en/k/abc234abc234/share')).toBe('/en/k/abc234abc234/share')
+    for (const bad of ['https://evil.example', '//evil.example', '/ar//evil', '/ar/../x', '/ar/me?x=1', '/api/x', '/ar\\evil', '', null]) expect(safePath(bad)).toBe('/ar/me')
+    const attempt = newAttempt('/en/me')
+    expect(unpackAttempt(packAttempt(attempt))).toEqual(attempt)
+    expect(unpackAttempt('a.b.c.d')).toBeNull()
+    expect(sameState(attempt, attempt.state)).toBe(true)
+    for (const bad of [null, '', 'short', newSecret(), attempt.nonce]) expect(sameState(attempt, bad)).toBe(false)
+  })
+})
+
+describe('saved keys', () => {
+  it('open only in their own place, unchanged, with the same AUTH_SECRET', () => {
+    process.env.AUTH_SECRET = 'a'.repeat(40)
+    const sealed = seal('secret', 'one')
+    expect(sealed.includes('secret')).toBe(false)
+    expect(unseal(sealed, 'one')).toBe('secret')
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    expect(unseal(sealed, 'two')).toBeUndefined()
+    const changed = Buffer.from(sealed)
+    changed[changed.length - 1]! ^= 1
+    expect(unseal(changed, 'one')).toBeUndefined()
+    process.env.AUTH_SECRET = 'b'.repeat(40)
+    expect(unseal(sealed, 'one')).toBeUndefined()
+    quiet.mockRestore()
   })
 })
 
@@ -140,6 +179,12 @@ describe('alerts', () => {
 
 describe('settings', () => {
   const good = { DATABASE_URL: 'postgres://x', APP_URL: 'https://khetma.app' }
+  it('wants all of sign-in or none of it, and sign-in before an administrator', () => {
+    const google = { GOOGLE_CLIENT_ID: 'a', GOOGLE_CLIENT_SECRET: 'b', AUTH_SECRET: 'c'.repeat(44) }
+    expect(settingsProblems({ ...good, ...google, ADMIN_EMAILS: 'a@example.com' })).toEqual([])
+    for (const bad of [{ ...google, AUTH_SECRET: '' }, { ...google, AUTH_SECRET: 'short' }, { GOOGLE_CLIENT_ID: 'a' }, { ADMIN_EMAILS: 'a@example.com' }])
+      expect(settingsProblems({ ...good, ...bad })).toHaveLength(1)
+  })
   it('accept a real address, and localhost for trying things out', () => {
     for (const APP_URL of ['https://khetma.app', 'https://khetma.app/', 'http://localhost:3000']) expect(settingsProblems({ ...good, APP_URL })).toEqual([])
   })

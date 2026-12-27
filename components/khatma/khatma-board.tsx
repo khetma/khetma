@@ -38,11 +38,13 @@ type Props = {
   counts: { total: number; done: number; reading: number; open: number }
   parts: BoardPart[]
   savedName: string
+  /** On the public page, where strangers can find it. */
+  listed: boolean
   /** Shown under the parts. */
   children?: ReactNode
 }
 
-export function KhatmaBoard({ slug, version, name, dua, split, holdMinutes, closed, counts, parts, savedName, children }: Props) {
+export function KhatmaBoard({ slug, version, name, dua, split, holdMinutes, closed, counts, parts, savedName, listed, children }: Props) {
   const t = useTranslations('khatma')
   const app = useTranslations('app')
   const time = useTranslations('time')
@@ -146,6 +148,7 @@ export function KhatmaBoard({ slug, version, name, dua, split, holdMinutes, clos
           first={picked}
           parts={parts}
           savedName={savedName}
+          listed={listed}
           onClose={() => setPicked(null)}
         />
       )}

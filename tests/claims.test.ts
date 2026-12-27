@@ -1,10 +1,25 @@
 // Runs against a real, separate Postgres database: TEST_DATABASE_URL. Its tables are emptied first.
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type * as Accounts from '@/lib/server/account.service'
 import type * as Service from '@/lib/server/khatma.service'
+import type * as Listing from '@/lib/server/listing.service'
+import type * as Session from '@/lib/server/session'
 import { newSecret } from '@/lib/server/tokens'
 
 const url = process.env.TEST_DATABASE_URL
+
+/** One browser: its cookies, which the code under test reads and writes through next/headers. */
+type Browser = Map<string, string>
+let browser: Browser = new Map()
+vi.mock('next/headers', () => ({
+  cookies: async () => ({
+    get: (name: string) => (browser.has(name) ? { name, value: browser.get(name)! } : undefined),
+    getAll: () => [...browser].map(([name, value]) => ({ name, value })),
+    set: (name: string, value: string) => void browser.set(name, value),
+    delete: (name: string) => void browser.delete(name),
+  }),
+}))
 
 describe.skipIf(!url)('claims', () => {
   let service: typeof Service
@@ -15,14 +30,14 @@ describe.skipIf(!url)('claims', () => {
     process.env.DATABASE_URL = url
     db = new pg.Client({ connectionString: url })
     await db.connect()
-    await db.query('TRUNCATE memorials, rate_limits CASCADE')
+    await db.query('TRUNCATE memorials, accounts, rate_limits CASCADE')
     service = await import('@/lib/server/khatma.service')
   })
   afterAll(() => db.end())
 
   const create = (extra: Partial<Parameters<typeof Service.createKhatma>[0]> = {}) =>
     service.createKhatma(
-      { name: 'محمود', gender: 'm', dua: '', split: 'juz', pagesPerPart: 1, holdMinutes: 2880, targetDate: null, ...extra },
+      { listed: false, name: 'محمود', gender: 'm', dua: '', split: 'juz', pagesPerPart: 1, holdMinutes: 2880, targetDate: null, ...extra },
     )
   const expire = (slug: string) =>
     db.query(`UPDATE parts SET expires_at = now() - interval '1 minute' FROM khatmas k
@@ -264,5 +279,146 @@ describe.skipIf(!url)('claims', () => {
       expect(row).not.toContain(reader)
       expect(row).not.toContain(organizerKey)
     }
+  })
+
+  describe('accounts and the public page', () => {
+    let session: typeof Session
+    let accounts: typeof Accounts
+    let listing: typeof Listing
+    beforeAll(async () => {
+      Object.assign(process.env, { APP_URL: 'http://localhost:3000', GOOGLE_CLIENT_ID: 'x', GOOGLE_CLIENT_SECRET: 'x', AUTH_SECRET: 'a'.repeat(44), ADMIN_EMAILS: 'Boss@example.com, other@example.com' })
+      session = await import('@/lib/server/session')
+      accounts = await import('@/lib/server/account.service')
+      listing = await import('@/lib/server/listing.service')
+    })
+    const use = (next: Browser) => { browser = next }
+    const mine = async () => accounts.khatmasFor(await session.myKeys())
+    const claim = async (slug: string, parts: number[]) => service.claimParts(slug, parts, 'أحمد', await session.ensureReader(slug, 'أحمد'))
+    let people = 0
+    const person = () => ({ id: String(++people), email: `p${people}@example.com` })
+
+    it('shows this browser its own khatmas without signing in, and nothing to another', async () => {
+      const [made, joined] = [await create(), await create()]
+      use(new Map())
+      await session.rememberOrganizer(made.slug, made.organizerKey)
+      await claim(joined.slug, [4])
+      const list = await mine()
+      expect(list).toHaveLength(2)
+      expect(list.find((k) => k.slug === made.slug)).toMatchObject({ organizer: true, mine: [], reads: false })
+      expect(list.find((k) => k.slug === joined.slug)).toMatchObject({ organizer: false, mine: [4], reads: true })
+      use(new Map([['kh_reader', newSecret()], ['kh_list', joined.slug], [`kh_org_${made.slug}`, newSecret()]]))
+      expect(await mine()).toEqual([])
+    })
+
+    it('brings everything to another device, joins parts of both, and leaves nothing after signing out', async () => {
+      const google = person()
+      const { slug, organizerKey } = await create()
+      const [phone, laptop]: Browser[] = [new Map(), new Map()]
+      use(phone!)
+      await session.rememberOrganizer(slug, organizerKey)
+      await claim(slug, [1])
+      await session.signIn(google)
+      expect([...phone!.keys()].sort()).toEqual(['kh_name', 'kh_session'])
+      use(laptop!)
+      await claim(slug, [2])
+      await session.signIn(google)
+      for (const device of [phone!, laptop!]) {
+        use(device)
+        expect(await mine()).toMatchObject([{ slug, organizer: true, mine: [1, 2] }])
+        expect(await session.organizerKey(slug)).toBe(organizerKey)
+      }
+      expect(await service.finishPart(slug, 2, (await session.readerSecret(slug))!)).toBe('finished')
+      await claim(slug, [3])
+      const token = laptop!.get('kh_session')!
+      await session.signOut()
+      expect(laptop!.size).toBe(0)
+      expect(await mine()).toEqual([])
+      laptop!.set('kh_session', token)
+      expect(await session.currentAccount()).toBeNull()
+      use(phone!)
+      expect((await mine())[0]!.mine).toEqual([1, 3])
+    })
+
+    it('never lets a browser bring in keys that do not fit, and keeps accounts apart', async () => {
+      const { slug, organizerKey } = await create()
+      const owner: Browser = new Map()
+      use(owner)
+      await session.rememberOrganizer(slug, organizerKey)
+      await session.signIn(person())
+      use(new Map([[`kh_org_${slug}`, newSecret()], [`kh_read_${slug}`, newSecret()], ['kh_org_bad', newSecret()]]))
+      await session.signIn(person())
+      expect(await mine()).toEqual([])
+      expect(await session.organizerKey(slug)).toBeUndefined()
+      const { rows } = await db.query('SELECT encode(organizer_key, \'escape\') AS sealed FROM saved_khatmas s JOIN khatmas k ON k.id = khatma_id WHERE slug = $1', [slug])
+      expect(rows).toHaveLength(1)
+      expect(rows[0].sealed).not.toContain(organizerKey)
+    })
+
+    it('ends old sessions, and gives the keys back when an account is deleted', async () => {
+      const { slug, organizerKey } = await create()
+      const here: Browser = new Map()
+      use(here)
+      await session.rememberOrganizer(slug, organizerKey)
+      await claim(slug, [7])
+      await session.signIn(person())
+      const account = (await session.currentAccount())!
+      await session.leaveAccount()
+      await accounts.deleteAccount(account.id)
+      expect(here.has('kh_session')).toBe(false)
+      expect(await mine()).toMatchObject([{ slug, organizer: true, mine: [7] }])
+      expect((await db.query('SELECT 1 FROM sessions WHERE account_id = $1', [account.id])).rowCount).toBe(0)
+
+      await session.signIn(person())
+      await db.query(`UPDATE sessions SET expires_at = now() - interval '1 minute'`)
+      expect(await session.currentAccount()).toBeNull()
+    })
+
+    it('knows an administrator only by the address Google confirmed', async () => {
+      use(new Map())
+      expect(await session.isAdmin()).toBe(false)
+      await session.signIn({ id: '900', email: 'notboss@example.com' })
+      expect(await session.isAdmin()).toBe(false)
+      use(new Map())
+      await session.signIn({ id: '901', email: 'boss@example.com' })
+      expect(await session.isAdmin()).toBe(true)
+    })
+
+    it('shows a khatma to everyone only when its creator asked and it was approved', async () => {
+      const [quiet, asks, refused] = [await create(), await create({ listed: true }), await create({ listed: true })]
+      const shown = async () => (await listing.openKhatmas(1)).khatmas.map((k) => k.slug)
+      expect(await shown()).toEqual([])
+      const waiting = (await listing.toReview('waiting')).items
+      expect(waiting.map((i) => i.slug)).toEqual([asks.slug, refused.slug])
+      // A private one can't be published, even by a mistaken request.
+      expect(await listing.review([{ slug: quiet.slug, rev: 0 }], 'public')).toBe(0)
+      expect(await listing.review([waiting[1]!], 'refused')).toBe(1)
+      expect(await listing.review([waiting[0]!], 'public')).toBe(1)
+      expect(await shown()).toEqual([asks.slug])
+      expect(await listing.askListing(asks.slug, newSecret(), false)).toBe(false)
+      expect(await listing.askListing(asks.slug, asks.organizerKey, false)).toBe(true)
+      expect(await shown()).toEqual([])
+    })
+
+    it('approves many at once, but not one whose text changed after it was read', async () => {
+      const made = await Promise.all([create({ listed: true }), create({ listed: true }), create({ listed: true })])
+      const seen = (await listing.toReview('waiting')).items
+      expect(seen).toHaveLength(3)
+      const [changed] = made
+      expect(await service.updateDetails(changed!.slug, changed!.organizerKey, { name: 'نص آخر', gender: 'm', dua: '' })).toBe(true)
+      expect(await listing.review(seen, 'public')).toBe(2)
+      expect((await listing.toReview('waiting')).items).toMatchObject([{ slug: changed!.slug, name: 'نص آخر' }])
+      // Already public: a correction takes it off until somebody reads it again.
+      await service.updateDetails(made[1]!.slug, made[1]!.organizerKey, { name: 'اسم جديد', gender: 'f', dua: '' })
+      expect((await listing.openKhatmas(1)).khatmas.map((k) => k.slug)).toEqual([made[2]!.slug])
+      expect((await service.getKhatma(made[1]!.slug))!.listing).toBe('waiting')
+    })
+
+    it('names the first khatma for a person, whose creator decides about strangers', async () => {
+      const first = await create()
+      await service.closeKhatma(first.slug, first.organizerKey)
+      const next = (await service.startAnother((await service.getKhatma(first.slug))!.memorialSlug))!
+      expect(await service.firstKhatma(next.slug)).toBe(first.slug)
+      expect((await service.getKhatma(next.slug))!.listing).toBe('private')
+    })
   })
 })

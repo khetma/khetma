@@ -1,12 +1,14 @@
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import { Column, Hero, Page, TopBar } from '@/components/khatma/chrome'
+import { ListingChoice } from '@/components/khatma/listing-choice'
 import { CloseKhatma, ManageRow, Unlock } from '@/components/khatma/manage-actions'
 import { DeleteKhatma, EditDetails, NameRow } from '@/components/khatma/manage-details'
 import { ProgressBar } from '@/components/khatma/progress-bar'
 import { CopyButton } from '@/components/ui/copy-button'
 import { digits, duration } from '@/lib/format'
-import { khatmaUrl, loadKhatma, type SlugParams } from '@/lib/server/page'
+import { publicListOn } from '@/lib/server/env'
+import { khatmaUrl, loadKhatma, mayList, type SlugParams } from '@/lib/server/page'
 import { PRIVATE } from '@/lib/server/seo'
 import { organizerKey } from '@/lib/server/session'
 
@@ -98,6 +100,12 @@ export default async function ManagePage({ params }: SlugParams) {
           {/* The key sits after #, which browsers never send to a server or write to its logs. */}
           <CopyButton value={`${khatmaUrl(locale, slug)}/manage#${await organizerKey(slug)}`} label={t('keyCopy')} copied={share('copied')} />
         </section>
+        {active && publicListOn() && (khatma.canEdit || (await mayList(slug))) && (
+          <section className="flex flex-col gap-2 border-t border-dotted border-gold pt-[22px]">
+            <h2 className={heading}>{t('listingTitle')}</h2>
+            <ListingChoice slug={slug} listing={khatma.listing} />
+          </section>
+        )}
         {active && (
           <section className="flex flex-col gap-2 border-t border-dotted border-gold pt-[22px]">
             <h2 className={heading}>{t('closeTitle')}</h2>

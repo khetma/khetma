@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server'
 import type { ReactNode } from 'react'
 import { Column, Hero, Page, TopBar } from '@/components/khatma/chrome'
 import type { Locale } from '@/i18n/routing'
-import { contactEmail } from '@/lib/server/env'
+import { contactEmail, signInOn } from '@/lib/server/env'
 import { publicPage } from '@/lib/server/seo'
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: Locale }> }): Promise<Metadata> {
@@ -37,7 +37,7 @@ export default function AboutPage() {
         <Section id="audio" title={t('audioTitle')}><p>{t('audio')}</p><Outside href="https://quran.foundation">{t('audioLink')}</Outside></Section>
         <Section id="fonts" title={t('fontsTitle')}><p>{t('fonts')}</p></Section>
         <Section id="privacy" title={t('privacyTitle')}>
-          <p>{t('privacy1')}</p><p>{t('privacy2')}</p><p>{t('privacy3')}</p><p>{t('privacy4')}</p><p>{t('privacy5')}</p><p>{t('privacy6')}</p>
+          <p>{t('privacy1')}</p><p>{t('privacy2')}</p><p>{t('privacy3')}</p><p>{t('privacy4')}</p><p>{t('privacy5')}</p><p>{t('privacy6')}</p>{signInOn() && <p>{t('privacy7')}</p>}
         </Section>
         <Section id="terms" title={t('termsTitle')}><p>{t('terms')}</p></Section>
         {email && (
