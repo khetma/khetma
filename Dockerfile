@@ -3,6 +3,8 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
 FROM base AS builder
+# Optional: the same key for every build keeps pages that are already open working after an update.
+ARG NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
@@ -18,5 +20,5 @@ COPY --chown=node:node db ./db
 COPY --chown=node:node scripts/migrate.mjs scripts/stats.mjs scripts/remove.mjs ./scripts/
 USER node
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD wget -qO- http://127.0.0.1:3000/api/health || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD wget -qO- http://127.0.0.1:3000/api/live || exit 1
 CMD ["sh", "-c", "node scripts/migrate.mjs && exec node server.js"]

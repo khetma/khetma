@@ -8,6 +8,7 @@ import { Choices } from '@/components/ui/choices'
 import { FieldError, fieldClass, Input } from '@/components/ui/field'
 import { PlusIcon } from '@/components/ui/icons'
 import { useRouter } from '@/i18n/navigation'
+import { callAction } from '@/lib/call-action'
 import { getDraftName, setDraftName } from '@/lib/draft-name'
 import { counted, digits, longDate } from '@/lib/format'
 import { partCount, type Split } from '@/lib/quran/splits'
@@ -79,7 +80,7 @@ export function CreateForm() {
     form.set('targetDate', date)
     startTransition(async () => {
       try {
-        const result = await createKhatmaAction(form)
+        const result = await callAction(() => createKhatmaAction(form))
         if (result.ok) {
           setDraftName('')
           router.push(`/k/${result.slug}/share`)

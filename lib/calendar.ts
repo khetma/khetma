@@ -26,7 +26,7 @@ export const remindAt = (now: Date, minutesLeft: number) =>
 /** A calendar file with one alarm. The same `uid` replaces an earlier copy in most calendars. */
 export const calendarFile = ({ uid, at, now, title, text, url }: { uid: string; at: Date; now: Date; title: string; text: string; url: string }) =>
   [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Khatma//Reminder//EN', 'METHOD:PUBLISH',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Khetma//Reminder//EN', 'METHOD:PUBLISH',
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `SEQUENCE:${Math.floor(now.getTime() / 1000)}`,

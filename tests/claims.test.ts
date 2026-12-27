@@ -61,6 +61,28 @@ describe.skipIf(!url)('claims', () => {
     expect(await part(slug, 2)).toMatchObject({ status: 'claimed', reader: 'منى' })
   })
 
+  it('answers the same when somebody tries again after losing the first answer', async () => {
+    const { slug } = await create({ split: 'custom', pagesPerPart: 40 })
+    const total = (await service.getKhatma(slug))!.counts.total
+    const all = Array.from({ length: total }, (_, i) => i + 1)
+    const [first, rest, other] = [newSecret(), newSecret(), newSecret()]
+    expect(await service.claimParts(slug, [1], 'أحمد', first)).toEqual({ ok: true })
+    const { minutesLeft } = await part(slug, 1)
+    expect(await service.claimParts(slug, [1], 'أحمد', first)).toEqual({ ok: true })
+    expect((await part(slug, 1)).minutesLeft).toBe(minutesLeft)
+    expect((await service.claimParts(slug, [1], 'منى', other)).ok).toBe(false)
+    expect(await service.finishPart(slug, 1, first)).toBe('finished')
+    expect(await service.finishPart(slug, 1, first)).toBe('finished')
+    expect(await service.finishPart(slug, 1, other)).toBeNull()
+    expect((await service.claimParts(slug, [1], 'أحمد', first)).ok).toBe(false)
+    for (const n of all.slice(1)) {
+      await service.claimParts(slug, [n], 'منى', rest)
+      await service.finishPart(slug, n, rest)
+    }
+    expect(await service.finishPart(slug, total, rest)).toBe('completed')
+    expect(await service.finishPart(slug, 1, other)).toBeNull()
+  })
+
   it('lets only the holder or the organizer touch a claim', async () => {
     const { slug, organizerKey } = await create()
     const other = await create()

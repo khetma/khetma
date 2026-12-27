@@ -1,5 +1,5 @@
 ---
-name: Khatma
+name: Khetma
 description: Thirty windows that light up as a family reads the Quran for someone they have lost.
 colors:
   night: "#070d0a"
@@ -64,7 +64,7 @@ components:
     rounded: "{rounded.panel}"
 ---
 
-# Design System: Khatma
+# Design System: Khetma
 
 `app/globals.css` is the source of truth for every colour. This file explains how to use them.
 

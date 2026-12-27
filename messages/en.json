@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "Khatma",
+    "name": "Khetma",
     "description": "Read the whole Quran together, for someone you have lost",
     "back": "Back",
     "themeLight": "Light",
@@ -12,7 +12,7 @@
     "rateLimited": "Too many tries. Wait a little and try again"
   },
   "home": {
-    "metaTitle": "Group Quran khatma online for someone you have lost | Khatma",
+    "metaTitle": "Group Quran khatma online for someone you have lost | Khetma",
     "metaDescription": "Start a group Quran khatma for someone you love in a minute. Send the link to family and friends, and each person picks a juz and reads it on their phone. Free, no account, no ads.",
     "navHow": "How it works",
     "navQuestions": "Questions",
@@ -293,7 +293,7 @@
     "privacy4": "We set only the cookies needed to remember your name, your claims and your colour choice on this device.",
     "termsTitle": "Terms of use",
     "terms": "The service is free, as is, with no warranty. Do not write anything that disrespects the Quran or any person.",
-    "metaDescription": "Where the Quran text and recitations on Khatma come from, what we store and what we never do, and the terms of use.",
+    "metaDescription": "Where the Quran text and recitations on Khetma come from, what we store and what we never do, and the terms of use.",
     "privacy5": "Whoever created a khatma can delete it from its manage page, and any reader can remove their own name from the khatma page. Backups may keep deleted data for a limited time.",
     "privacy6": "To stop abuse we keep a scrambled form of your network address for about an hour. The address itself is not stored.",
     "contactTitle": "Contact",

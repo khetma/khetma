@@ -48,7 +48,8 @@ export default function HomePage() {
     '@context': 'https://schema.org',
     '@type': ['WebSite', 'WebApplication'],
     name: app('name'),
-    alternateName: locale === 'ar' ? 'Khatma' : 'ختمة',
+    // People also spell it this way when they search.
+    alternateName: locale === 'ar' ? ['Khetma', 'Khatma'] : ['ختمة', 'Khatma'],
     url: `${appUrl()}/${locale}`,
     description: t('metaDescription'),
     applicationCategory: 'LifestyleApplication',

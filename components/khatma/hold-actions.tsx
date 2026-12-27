@@ -6,6 +6,7 @@ import { changeClaimAction } from '@/app/actions/khatma.actions'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { useRouter } from '@/i18n/navigation'
+import { callAction } from '@/lib/call-action'
 
 export function HoldActions({ slug, n, extendLabel, releaseLabel }: {
   slug: string; n: number; extendLabel: string | null; releaseLabel: string
@@ -16,7 +17,7 @@ export function HoldActions({ slug, n, extendLabel, releaseLabel }: {
   const [failed, setFailed] = useState(false)
   const run = (change: 'extend' | 'release') =>
     startTransition(async () => {
-      const ok = await changeClaimAction(slug, n, change, 'reader').catch(() => false)
+      const ok = await callAction(() => changeClaimAction(slug, n, change, 'reader')).catch(() => false)
       setFailed(!ok)
       if (ok) router.push(`/k/${slug}`)
     })

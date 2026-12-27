@@ -6,6 +6,7 @@ import { startAnotherAction } from '@/app/actions/khatma.actions'
 import { Button, ButtonLink } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { useRouter } from '@/i18n/navigation'
+import { callAction } from '@/lib/call-action'
 
 /** Starts the next khatma for the same person, or opens the one already running. */
 export function StartAnother({ memorialSlug, activeSlug, label, className }: {
@@ -25,7 +26,7 @@ export function StartAnother({ memorialSlug, activeSlug, label, className }: {
         aria-busy={pending}
         onClick={() =>
           startTransition(async () => {
-            const result = await startAnotherAction(memorialSlug).catch(() => null)
+            const result = await callAction(() => startAnotherAction(memorialSlug)).catch(() => null)
             if (result?.ok) return router.push(`/k/${result.slug}/share`)
             setError(result?.error === 'rate_limited' ? t('app.rateLimited') : t('app.error'))
             // Somebody else may have just started one: show it.

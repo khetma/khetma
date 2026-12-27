@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { FieldError, Input } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
 import { useRouter } from '@/i18n/navigation'
+import { callAction } from '@/lib/call-action'
 import { counted, digits, duration } from '@/lib/format'
 import type { Split } from '@/lib/quran/splits'
 import { cn } from '@/lib/utils'
@@ -61,7 +62,7 @@ export function ClaimSheet({ slug, split, holdMinutes, first, parts, savedName, 
     setError(null)
     startTransition(async () => {
       try {
-        const result = await claimAction({ slug, parts: wanted, name })
+        const result = await callAction(() => claimAction({ slug, parts: wanted, name }))
         if (result.ok) {
           router.push(`/k/${slug}/read/${Math.min(...wanted)}`)
         } else if ('error' in result) {

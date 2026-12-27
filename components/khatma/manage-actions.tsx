@@ -5,6 +5,7 @@ import { useEffect, useState, useTransition } from 'react'
 import { changeClaimAction, closeAction, unlockAction } from '@/app/actions/khatma.actions'
 import { FieldError } from '@/components/ui/field'
 import { useRouter } from '@/i18n/navigation'
+import { callAction } from '@/lib/call-action'
 import { ConfirmButton } from './confirm-button'
 
 export function ManageRow({ slug, n, number, part, reader, left }: {
@@ -17,7 +18,7 @@ export function ManageRow({ slug, n, number, part, reader, left }: {
   const [failed, setFailed] = useState(false)
   const run = (change: 'extend' | 'release') =>
     startTransition(async () => {
-      setFailed(!(await changeClaimAction(slug, n, change, 'organizer').catch(() => false)))
+      setFailed(!(await callAction(() => changeClaimAction(slug, n, change, 'organizer')).catch(() => false)))
       router.refresh()
     })
   return (
@@ -53,7 +54,7 @@ export function Unlock({ slug }: { slug: string }) {
   useEffect(() => {
     let current = true
     const key = window.location.hash.slice(1)
-    const check = key ? unlockAction(slug, key).catch(() => false) : Promise.resolve(false)
+    const check = key ? callAction(() => unlockAction(slug, key)).catch(() => false) : Promise.resolve(false)
     void check.then((ok) => {
       if (!current) return
       if (key) window.history.replaceState(null, '', window.location.pathname)

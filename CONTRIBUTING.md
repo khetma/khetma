@@ -12,8 +12,8 @@ Some things to know:
 
 - **Never edit `data/quran`.** The text must stay exactly as Tanzil published it, and a test checks that.
 - **Every text is in both languages**, in `messages/ar.json` and `messages/en.json`. If you don't write Arabic, say so and someone will help.
-- **Database changes** are a new file in `db/migrations`. Never change a file that has already been released.
-- **Every server action is public.** Check its input, limit how often it runs, and prove the caller's right inside the SQL, as the others do.
+- **Database changes** are a new file in `db/migrations`. Never change a file that has already been released. The previous version keeps running for a moment during an update, so a change must not break it.
+- **Every server action is public.** Check its input, limit how often it runs, and prove the caller's right inside the SQL, as the others do. In the browser, call it through `callAction`, so pages opened before an update recover.
 - **No real names or khatma links** in issues, tests or screenshots.
 
 By contributing, you agree that your work is released under the [MIT licence](LICENSE).

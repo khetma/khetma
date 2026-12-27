@@ -1,4 +1,4 @@
-# ختمة (Khatma)
+# ختمة (Khetma)
 
 Read the whole Quran together, on behalf of someone you have lost. One person starts a khatma and shares a link. Each reader claims a part, reads it in the app, and marks it done. No accounts and no ads.
 
@@ -34,17 +34,19 @@ DATABASE_URL=postgres://khatma:khatma@localhost:5433/khatma_test node scripts/mi
 
 ## Deploy it
 
-Build the `Dockerfile` and give it a Postgres database. It migrates the database on start and listens on port 3000. `/api/health` is the health check. Set these variables (`.env.example` explains each one):
+Build the `Dockerfile` and give it a Postgres database. It migrates the database on start and listens on port 3000. `/api/live` says whether the app runs, for the platform's health check; `/api/health` also checks the database, for monitoring. Set these variables (`.env.example` explains each one):
 
 | Variable | |
 |---|---|
 | `DATABASE_URL` | required |
-| `APP_URL` | required, for example `https://khatma.example` |
+| `APP_URL` | required, for example `https://khetma.app`. The app refuses to start with a wrong one |
 | `TRUSTED_PROXY_HOPS` | `1` behind Coolify or another single proxy, `2` with Cloudflare in front. A wrong value lets visitors dodge rate limits or share one |
 | `DB_POOL_MAX` | optional, 10 by default: database connections per running copy |
 | `CONTACT_EMAIL` | recommended; without it the contact and report links are hidden |
 | `ALERT_WEBHOOK_URL` | recommended; a Slack or Discord webhook that is told when something breaks |
 | `QF_CLIENT_ID`, `QF_CLIENT_SECRET` | optional; without them the Listen button is hidden |
+
+Also set `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` as a **build** variable (`openssl rand -base64 32`) and keep it the same. Pages that are open during an update then keep working. Without it they reload themselves once.
 
 Follow [docs/launch.md](docs/launch.md) for backups, monitoring and the checks to do before opening the site to people.
 

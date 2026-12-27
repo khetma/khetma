@@ -199,17 +199,19 @@ export function claimParts(slug: string, wanted: number[], name: string, readerS
     )
     if (!khatma) return { ok: false, reason: 'not_found' }
     if (khatma.status !== 'active') return { ok: false, reason: 'ended' }
-    const rows = await query<{ n: number; open: boolean; reader_name: string | null }>(
-      `SELECT n, ${IS_OPEN} AS open, reader_name FROM parts
+    const hash = hashSecret(readerSecret)
+    const rows = await query<{ n: number; open: boolean; mine: boolean; reader_name: string | null }>(
+      `SELECT n, ${IS_OPEN} AS open, COALESCE(status = 'claimed' AND reader_hash = $3, false) AS mine, reader_name FROM parts
        WHERE khatma_id = $1 AND n = ANY($2::int[]) ORDER BY n FOR UPDATE`,
-      [khatma.id, wanted],
+      [khatma.id, wanted, hash],
       client,
     )
     if (rows.length !== wanted.length) return { ok: false, reason: 'not_found' }
+    // The answer to an earlier try can get lost on a bad connection: what is already theirs is not taken.
+    if (rows.every((row) => !row.open && row.mine)) return { ok: true }
     const taken = rows.filter((row) => !row.open).map((row) => ({ n: row.n, reader: row.reader_name }))
     if (taken.length) return { ok: false, reason: 'taken', taken }
 
-    const hash = hashSecret(readerSecret)
     const [held] = await query<{ count: number }>(
       `SELECT count(*)::int AS count FROM parts
        WHERE khatma_id = $1 AND reader_hash = $2 AND status = 'claimed' AND expires_at > now()`,
@@ -276,16 +278,25 @@ export const savePage = (slug: string, n: number, reader: string, offset: number
 /** Marks a part as read. The khatma row is locked first so the last two finishers can't miss each other. */
 export function finishPart(slug: string, n: number, reader: string): Promise<'finished' | 'completed' | null> {
   return transaction(async (client) => {
-    const [khatma] = await query<{ id: string }>(
-      `SELECT id FROM khatmas WHERE slug = $1 AND status = 'active' FOR UPDATE`,
+    const [khatma] = await query<{ id: string; status: KhatmaStatus }>(
+      'SELECT id, status FROM khatmas WHERE slug = $1 FOR UPDATE',
       [slug],
       client,
     )
     if (!khatma) return null
+    const hash = hashSecret(reader)
+    // Pressed again because the first answer got lost: it is finished, not somebody else's.
+    const [already] = await query(
+      `SELECT n FROM parts WHERE khatma_id = $1 AND n = $2 AND status = 'done' AND reader_hash = $3`,
+      [khatma.id, n, hash],
+      client,
+    )
+    if (already) return khatma.status === 'completed' ? 'completed' : 'finished'
+    if (khatma.status !== 'active') return null
     const updated = await query(
       `UPDATE parts SET status = 'done', done_at = now(), expires_at = NULL
        WHERE khatma_id = $1 AND n = $2 AND status = 'claimed' AND reader_hash = $3 RETURNING n`,
-      [khatma.id, n, hashSecret(reader)],
+      [khatma.id, n, hash],
       client,
     )
     if (!updated.length) return null

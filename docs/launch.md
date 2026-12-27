@@ -6,10 +6,11 @@ The steps assume Coolify, but any server that runs Docker and Postgres works.
 
 1. Add a Postgres 17 database in Coolify, then the app from this repository's `Dockerfile`, on port 3000.
 2. Set `DATABASE_URL` to the database's internal address.
-3. Set `APP_URL` to the real address, with `https://` and no slash at the end. Links, QR codes and cookies depend on it.
+3. Set `APP_URL` to `https://khetma.app`. If it is missing or wrong, the app stops at start and the log says why. Links, QR codes and cookies depend on it.
 4. Set `TRUSTED_PROXY_HOPS`: `1` for Coolify alone, `2` with Cloudflare's proxy in front. If it is wrong, either everyone shares one abuse limit or anyone can avoid it.
 5. Set `CONTACT_EMAIL` to an address made for this. It will be public.
-6. Set the health check path to `/api/health`.
+6. Run `openssl rand -base64 32` once and save the result as the **build** variable `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`. Keep it secret and never change it. People who are reading while you update the site then notice nothing.
+7. Set the health check path to `/api/live`. Use `/api/health` only for monitoring (step 3): if the platform used it, a short database problem would take the whole site down.
 
 The site tells browsers to use HTTPS on its address and every address under it, for two years. Make sure anything else under the same name has HTTPS too.
 
@@ -32,7 +33,7 @@ Add your server's host and user to each command. Try it again every few months.
 ## 3. Know when it breaks
 
 1. Create a webhook in a Slack or Discord channel you read, and set it as `ALERT_WEBHOOK_URL`. Errors arrive there, one message at most every ten minutes. They never include names or khatma links.
-2. Add an uptime monitor (UptimeRobot, Better Stack or similar) for `https://your-address/api/health`, every five minutes. It also notices when the database is down, which the webhook may not.
+2. Add an uptime monitor (UptimeRobot, Better Stack or similar) for `https://khetma.app/api/health`, every five minutes. It also notices when the database is down, which the webhook may not.
 
 ## 4. Recitation
 

@@ -5,6 +5,7 @@ import { type ComponentProps, useState, useTransition } from 'react'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
+import { callAction } from '@/lib/call-action'
 
 /** A button for something that can't be undone: it asks first, in a sheet. */
 export function ConfirmButton({ label, ariaLabel, title, text, action, onDone, variant, className }: {
@@ -24,7 +25,7 @@ export function ConfirmButton({ label, ariaLabel, title, text, action, onDone, v
   const run = () => {
     setOpen(false)
     startTransition(async () => {
-      const ok = await action().catch(() => false)
+      const ok = await callAction(action).catch(() => false)
       setFailed(!ok)
       if (ok) onDone?.()
     })

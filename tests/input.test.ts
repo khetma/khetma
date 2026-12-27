@@ -1,4 +1,3 @@
-import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ar from '@/messages/ar.json'
 import en from '@/messages/en.json'
@@ -6,7 +5,7 @@ import { calendarFile, remindAt } from '@/lib/calendar'
 import { slugFromLink } from '@/lib/share-link'
 import { cleanText, createSchema, readerNameSchema, slugSchema } from '@/lib/schemas'
 import { resolveAudioUrl } from '@/lib/server/audio'
-import { preparePhoto } from '@/lib/server/photo'
+import { settingsProblems } from '@/lib/server/check-env'
 import { memo } from '@/lib/server/memo'
 import { clientAddress } from '@/lib/server/rate-limit'
 import { sharedPage, sitemapEntries } from '@/lib/server/seo'
@@ -55,23 +54,6 @@ describe('visitor address', () => {
     expect(clientAddress('2001:0DB8:0001:2:9:8:7:6', 1)).toBe('2001:db8:1:2::/64')
     expect(clientAddress('2001:db8::1', 1)).toBe('2001:db8:0:0::/64')
     expect(clientAddress('::ffff:1.2.3.4', 1)).toBe('::ffff:1.2.3.4')
-  })
-})
-
-describe('photos', () => {
-  const file = (bytes: Buffer, type = 'image/jpeg') => new File([new Uint8Array(bytes)], 'photo', { type })
-  it('are resized and lose their hidden data', async () => {
-    const original = await sharp({ create: { width: 1200, height: 900, channels: 3, background: '#886644' } })
-      .withExif({ IFD0: { Artist: 'someone' } }).jpeg().toBuffer()
-    expect((await sharp(original).metadata()).exif).toBeDefined()
-    const meta = await sharp((await preparePhoto(file(original)))!).metadata()
-    expect(meta).toMatchObject({ format: 'webp', width: 666, height: 840 })
-    expect(meta.exif).toBeUndefined()
-  })
-  it('that are not photos are refused, whatever they claim to be', async () => {
-    expect(await preparePhoto(file(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>')))).toBeNull()
-    expect(await preparePhoto(file(Buffer.from('<script>alert(1)</script>')))).toBeNull()
-    expect(await preparePhoto(file(Buffer.alloc(0)))).toBeNull()
   })
 })
 
@@ -140,10 +122,22 @@ describe('alerts', () => {
     vi.stubEnv('ALERT_WEBHOOK_URL', 'https://discord.com/api/webhooks/1/x')
     await sendAlert(new Error('down'), 'render /x')
     await sendAlert(new Error('down'), 'render /x')
-    expect(sent).toEqual([JSON.stringify({ content: 'Khatma error in render /x: down' })])
+    expect(sent).toEqual([JSON.stringify({ content: 'Khetma error in render /x: down' })])
     vi.setSystemTime(Date.now() + 11 * 60_000)
     await sendAlert(new Error('still down'), 'render /x')
     expect(sent[1]).toContain('1 more')
+  })
+})
+
+describe('settings', () => {
+  const good = { DATABASE_URL: 'postgres://x', APP_URL: 'https://khetma.app' }
+  it('accept a real address, and localhost for trying things out', () => {
+    for (const APP_URL of ['https://khetma.app', 'https://khetma.app/', 'http://localhost:3000']) expect(settingsProblems({ ...good, APP_URL })).toEqual([])
+  })
+  it('refuse what would break links, cookies or recitation', () => {
+    for (const APP_URL of [undefined, '', 'khetma.app', 'http://khetma.app', 'https://khetma.app/ar']) expect(settingsProblems({ ...good, APP_URL })).toHaveLength(1)
+    expect(settingsProblems({ ...good, DATABASE_URL: ' ' })).toHaveLength(1)
+    expect(settingsProblems({ ...good, QF_CLIENT_ID: 'x' })).toHaveLength(1)
   })
 })
 

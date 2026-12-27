@@ -11,9 +11,9 @@ const languages = (path: string) => ({ ar: `/ar${path}`, en: `/en${path}`, 'x-de
 
 /** What WhatsApp, Facebook, X and others show when a link is sent. */
 const preview = ({ locale, title, description }: Text, url?: string): Metadata => {
-  const images = [{ url: `/images/share-${locale}.jpg`, width: 1200, height: 630, alt: locale === 'ar' ? 'ختمة' : 'Khatma' }]
+  const images = [{ url: `/images/share-${locale}.jpg`, width: 1200, height: 630, alt: locale === 'ar' ? 'ختمة' : 'Khetma' }]
   return {
-    openGraph: { type: 'website', siteName: locale === 'ar' ? 'ختمة' : 'Khatma', locale: locale === 'ar' ? 'ar_EG' : 'en_US', url, title, description, images },
+    openGraph: { type: 'website', siteName: locale === 'ar' ? 'ختمة' : 'Khetma', locale: locale === 'ar' ? 'ar_EG' : 'en_US', url, title, description, images },
     twitter: { card: 'summary_large_image', title, description, images },
   }
 }

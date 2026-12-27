@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
 import { useRouter } from '@/i18n/navigation'
+import { callAction } from '@/lib/call-action'
 import { digits } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { MushafPage, type MushafBlock } from './mushaf-page'
@@ -38,7 +39,7 @@ export function Reader({ slug, n, partName, offset, pages, audio, sheets }: Prop
 
   // Remembers the page that is on screen, however the reader got to it.
   useEffect(() => {
-    savePageAction(slug, n, offset).catch(() => undefined)
+    callAction(() => savePageAction(slug, n, offset)).catch(() => undefined)
   }, [slug, n, offset])
 
   const [turning, startTurning] = useTransition()
@@ -47,7 +48,7 @@ export function Reader({ slug, n, partName, offset, pages, audio, sheets }: Prop
     setConfirming(false)
     startTransition(async () => {
       try {
-        const result = await finishAction(slug, n)
+        const result = await callAction(() => finishAction(slug, n))
         if (!result) return setError(t('lost'))
         router.push(result === 'completed' ? `/k/${slug}/done` : `/k/${slug}`)
         router.refresh()

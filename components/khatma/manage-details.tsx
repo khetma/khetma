@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Choices } from '@/components/ui/choices'
 import { FieldError, fieldClass, Input } from '@/components/ui/field'
 import { useRouter } from '@/i18n/navigation'
+import { callAction } from '@/lib/call-action'
 import { cn } from '@/lib/utils'
 import { ConfirmButton } from './confirm-button'
 
@@ -26,7 +27,7 @@ export function EditDetails({ slug, ...saved }: { slug: string; name: string; ge
     setResult(null)
     startTransition(async () => {
       const clean = { name: name.trim(), gender, dua: dua.trim() }
-      const ok = await updateDetailsAction(slug, clean).catch(() => false)
+      const ok = await callAction(() => updateDetailsAction(slug, clean)).catch(() => false)
       if (ok) {
         setName(clean.name)
         setDua(clean.dua)

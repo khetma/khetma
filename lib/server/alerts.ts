@@ -16,7 +16,7 @@ export async function sendAlert(error: unknown, where: string): Promise<void> {
   }
   quietUntil = Date.now() + QUIET_MS
   const message = (error instanceof Error ? error.message : String(error)).slice(0, 300)
-  const text = `Khatma error in ${where}: ${message}${missed ? ` (and ${missed} more since the last alert)` : ''}`
+  const text = `Khetma error in ${where}: ${message}${missed ? ` (and ${missed} more since the last alert)` : ''}`
   missed = 0
   try {
     const response = await fetch(webhook, {
