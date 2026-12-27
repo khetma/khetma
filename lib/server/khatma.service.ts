@@ -16,6 +16,8 @@ export type PartView = {
   mine: boolean
   extended: boolean
   pageOffset: number
+  /** Theirs, without a name, and they may put one back. */
+  canName: boolean
 }
 export type KhatmaView = {
   slug: string
@@ -74,27 +76,46 @@ export function createKhatma(input: CreateInput) {
   })
 }
 
-/** Another khatma for the same person, with the last one's settings. Null while one is running. */
-export function startAnother(memorialSlug: string) {
+/** How many khatmas can be read for one person at the same time. */
+export const MAX_RUNNING = 20
+
+/**
+ * Another khatma for the same person, with the settings of the one it is started from. While others
+ * are being read, an organizer of one of them can start more at any time. Anyone else can once no
+ * part is left to claim, so that a family isn't spread over many half-empty khatmas.
+ */
+export function startAnother(memorialSlug: string, from?: { slug: string; organizer?: string }) {
   return transaction(async (client) => {
+    // Locked, so of two people pressing at once the second sees the khatma the first one started.
     const [memorial] = await query<{ id: string }>(
       'SELECT id FROM memorials WHERE slug = $1 FOR UPDATE',
       [memorialSlug],
       client,
     )
     if (!memorial) return null
-    const [last] = await query<{ split: Split; pages_per_part: number; hold_minutes: number; status: KhatmaStatus }>(
-      `SELECT split, pages_per_part, hold_minutes, status FROM khatmas WHERE memorial_id = $1
-       ORDER BY (status = 'active') DESC, created_at DESC LIMIT 1`,
-      [memorial.id],
+    const [now] = await query<{ running: number; room: boolean; organizer: boolean }>(
+      `SELECT count(*) FILTER (WHERE k.status = 'active')::int AS running,
+              COALESCE(bool_or(k.status = 'active' AND EXISTS (SELECT 1 FROM parts WHERE khatma_id = k.id AND ${IS_OPEN})), false) AS room,
+              COALESCE(bool_or(k.slug = $2 AND k.organizer_key_hash = $3), false) AS organizer
+       FROM khatmas k WHERE k.memorial_id = $1`,
+      [memorial.id, from?.slug ?? null, from?.organizer ? hashSecret(from.organizer) : null],
       client,
     )
-    if (!last || last.status === 'active') return null
+    if (now!.running >= MAX_RUNNING || (now!.room && !now!.organizer)) return null
+    const [last] = await query<{ split: Split; pages_per_part: number; hold_minutes: number; target_date: string | null }>(
+      `SELECT split, pages_per_part, hold_minutes,
+              CASE WHEN status = 'active' AND target_date >= current_date THEN target_date::text END AS target_date
+       FROM khatmas WHERE memorial_id = $1
+       ORDER BY (slug = $2) DESC NULLS LAST, (status = 'active') DESC, created_at DESC LIMIT 1`,
+      [memorial.id, from?.slug ?? null],
+      client,
+    )
+    if (!last) return null
     return insertKhatma(client, memorial.id, {
       split: last.split,
       pagesPerPart: last.pages_per_part,
       holdMinutes: last.hold_minutes,
-      targetDate: null,
+      targetDate: last.target_date,
     })
   })
 }
@@ -132,7 +153,8 @@ export async function getKhatma(
             CASE WHEN status = 'claimed' AND expires_at > now()
                  THEN ceil(extract(epoch FROM expires_at - now()) / 60)::int END AS "minutesLeft",
             COALESCE(status <> 'open' AND reader_hash = $2, false) AS mine,
-            extended, page_offset AS "pageOffset"
+            extended, page_offset AS "pageOffset",
+            COALESCE(NOT ${IS_OPEN} AND reader_hash = $2 AND reader_name IS NULL AND NOT name_barred, false) AS "canName"
      FROM parts WHERE khatma_id = $1 ORDER BY n`,
     [khatma.id, secrets.reader ? hashSecret(secrets.reader) : null],
   )
@@ -224,7 +246,7 @@ export function claimParts(slug: string, wanted: number[], name: string, readerS
     )
     if (held!.count + wanted.length > MAX_HELD[khatma.split]) return { ok: false, reason: 'too_many' }
     await query(
-      `UPDATE parts SET status = 'claimed', reader_name = $3, reader_hash = $4, extended = false, page_offset = 0,
+      `UPDATE parts SET status = 'claimed', reader_name = $3, reader_hash = $4, name_barred = false, extended = false, page_offset = 0,
               expires_at = now() + make_interval(mins => $5)
        WHERE khatma_id = $1 AND n = ANY($2::int[])`,
       [khatma.id, wanted, name, hash, khatma.hold_minutes],
@@ -273,7 +295,7 @@ export const releasePart = (slug: string, n: number, actor: Actor) =>
     slug,
     n,
     actor,
-    `status = 'open', reader_name = NULL, reader_hash = NULL, expires_at = NULL, extended = false, page_offset = 0`,
+    `status = 'open', reader_name = NULL, reader_hash = NULL, name_barred = false, expires_at = NULL, extended = false, page_offset = 0`,
   )
 
 export const savePage = (slug: string, n: number, reader: string, offset: number) =>
@@ -385,6 +407,17 @@ export async function removeOwnName(slug: string, reader: string) {
   return rows.length > 0
 }
 
+/** Puts a name on a reader's own parts that have none, unless the organizer took it off. */
+export async function addOwnName(slug: string, reader: string, name: string) {
+  const rows = await query(
+    `UPDATE parts p SET reader_name = $3 FROM khatmas k
+     WHERE k.id = p.khatma_id AND k.slug = $1 AND p.reader_hash = $2 AND p.reader_name IS NULL AND NOT p.name_barred
+       AND (p.status = 'done' OR p.expires_at > now()) RETURNING p.n`,
+    [slug, hashSecret(reader), name],
+  )
+  return rows.length > 0
+}
+
 /** Gives everything one reader key holds in a khatma to another, when both belong to the same person. */
 export const moveClaims = (slug: string, from: string, to: string) =>
   query(
@@ -392,12 +425,12 @@ export const moveClaims = (slug: string, from: string, to: string) =>
     [slug, hashSecret(from), hashSecret(to)],
   )
 
-/** The organizer erases one name from every part that carries it. */
-export async function removeName(slug: string, organizer: string, name: string) {
+/** The organizer erases one name from every part that carries it. Its readers can't put it back, except the organizer (`own`). */
+export async function removeName(slug: string, organizer: string, name: string, own?: string) {
   const rows = await query(
-    `UPDATE parts p SET reader_name = NULL FROM khatmas k
+    `UPDATE parts p SET reader_name = NULL, name_barred = p.reader_hash IS DISTINCT FROM $4::bytea FROM khatmas k
      WHERE k.id = p.khatma_id AND k.slug = $1 AND k.organizer_key_hash = $2 AND p.reader_name = $3 RETURNING p.n`,
-    [slug, hashSecret(organizer), name],
+    [slug, hashSecret(organizer), name, own ? hashSecret(own) : null],
   )
   return rows.length > 0
 }
@@ -412,7 +445,7 @@ export type MemorialView = {
   name: string
   gender: 'm' | 'f'
   dua: string
-  activeSlug: string | null
+  running: Running[]
   /** All finished khatmas, not only the ones on this page. */
   total: number
   /** One page of them, newest page first, each page oldest to newest. */
@@ -425,19 +458,26 @@ export type MemorialView = {
 
 export const MEMORIAL_PAGE_SIZE = 60
 
-/** The khatma being read for this person now, if any. */
-export async function activeKhatma(memorialSlug: string): Promise<string | null> {
-  const [row] = await query<{ slug: string }>(
-    `SELECT k.slug FROM khatmas k JOIN memorials m ON m.id = k.memorial_id WHERE m.slug = $1 AND k.status = 'active'`,
+export type Running = { slug: string; listing: Listing; total: number; done: number; reading: number; open: number }
+
+/** Every khatma being read for this person now, oldest first. */
+export const runningKhatmas = (memorialSlug: string) =>
+  query<Running>(
+    `SELECT k.slug, k.listing, count(*)::int AS total,
+            count(*) FILTER (WHERE p.status = 'done')::int AS done,
+            count(*) FILTER (WHERE p.status = 'claimed' AND p.expires_at > now())::int AS reading,
+            count(*) FILTER (WHERE ${IS_OPEN.replaceAll('status', 'p.status')})::int AS open
+     FROM memorials m JOIN khatmas k ON k.memorial_id = m.id JOIN parts p ON p.khatma_id = k.id
+     WHERE m.slug = $1 AND k.status = 'active' GROUP BY k.id ORDER BY k.created_at, k.id`,
     [memorialSlug],
   )
-  return row?.slug ?? null
-}
+
+/** The one to send a new reader to: the first with a part left. */
+export const withRoom = (running: Running[]) => running.find((khatma) => khatma.open > 0)?.slug ?? null
 
 export async function getMemorial(slug: string, askedPage = 1): Promise<MemorialView | null> {
-  const [memorial] = await query<Pick<MemorialView, 'slug' | 'name' | 'gender' | 'dua' | 'activeSlug' | 'total'> & { id: string }>(
+  const [memorial] = await query<Pick<MemorialView, 'slug' | 'name' | 'gender' | 'dua' | 'total'> & { id: string }>(
     `SELECT m.id, m.slug, m.name, m.gender, m.dua,
-            (SELECT k.slug FROM khatmas k WHERE k.memorial_id = m.id AND k.status = 'active') AS "activeSlug",
             (SELECT count(*)::int FROM khatmas k WHERE k.memorial_id = m.id AND k.status = 'completed') AS total
      FROM memorials m WHERE m.slug = $1`,
     [slug],
@@ -452,5 +492,5 @@ export async function getMemorial(slug: string, askedPage = 1): Promise<Memorial
     [id, MEMORIAL_PAGE_SIZE, (page - 1) * MEMORIAL_PAGE_SIZE],
   )
   const first = view.total - (page - 1) * MEMORIAL_PAGE_SIZE - completed.length + 1
-  return { ...view, completed: completed.reverse(), first, page, pages }
+  return { ...view, running: await runningKhatmas(slug), completed: completed.reverse(), first, page, pages }
 }

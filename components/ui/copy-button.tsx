@@ -1,13 +1,14 @@
 'use client'
 
 import { useState } from 'react'
+import { buttonVariants } from './button'
 
-export function CopyButton({ value, label, copied }: { value: string; label: string; copied: string }) {
+export function CopyButton({ value, label, copied, outline }: { value: string; label: string; copied: string; outline?: boolean }) {
   const [done, setDone] = useState(false)
   return (
     <button
       type="button"
-      className="h-11 shrink-0 text-base font-medium text-gold"
+      className={outline ? buttonVariants({ variant: 'outline', className: 'w-full' }) : 'h-11 shrink-0 text-base font-medium text-gold'}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(value)

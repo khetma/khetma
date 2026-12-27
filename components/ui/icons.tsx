@@ -17,8 +17,33 @@ export const PlusIcon = ({ minus }: { minus?: boolean }) => (
   </svg>
 )
 
-export const PlayIcon = ({ playing }: { playing: boolean }) => (
-  <svg aria-hidden="true" width="12" height="14" viewBox="0 0 14 16" fill="var(--gold)">
+export const SunIcon = () => (
+  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+    <circle cx="10" cy="10" r="3.6" />
+    <path d="M10 1.8v1.9M10 16.3v1.9M1.8 10h1.9M16.3 10h1.9M4.2 4.2l1.35 1.35M14.45 14.45l1.35 1.35M4.2 15.8l1.35-1.35M14.45 5.55l1.35-1.35" />
+  </svg>
+)
+
+export const MoonIcon = () => (
+  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+    <path d="M16.9 12.1A7.4 7.4 0 0 1 7.9 3.1a7.4 7.4 0 1 0 9 9z" />
+  </svg>
+)
+
+export const CheckIcon = () => (
+  <svg aria-hidden="true" width="14" height="11" viewBox="0 0 14 11" fill="none" stroke="currentColor" strokeWidth="1.8" className="shrink-0">
+    <path d="M1 5.5l4 4L13 1" />
+  </svg>
+)
+
+export const DownIcon = () => (
+  <svg aria-hidden="true" width="12" height="8" viewBox="0 0 12 8" fill="none" stroke="currentColor" strokeWidth="1.6" className="shrink-0">
+    <path d="M1 1.5l5 5 5-5" />
+  </svg>
+)
+
+export const PlayIcon = ({ playing, className = 'fill-gold' }: { playing: boolean; className?: string }) => (
+  <svg aria-hidden="true" width="12" height="14" viewBox="0 0 14 16" className={className}>
     <path d={playing ? 'M1 1h4v14H1zM9 1h4v14H9z' : 'M1 1l12 7-12 7z'} />
   </svg>
 )

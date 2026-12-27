@@ -17,7 +17,7 @@ The site tells browsers to use HTTPS on its address and every address under it, 
 ## 2. Backups
 
 1. In Coolify, add an S3-compatible storage at a different company from your server.
-2. Open the database, then **Backups**, then **+ Add**. Use `0 2 * * *` (every night at 2), turn on saving to S3, and keep 14 days. Deleted names stay in backups that long, which is what the privacy text means by "a limited time".
+2. Open the database, then **Backups**, then **+ Add**. Use `0 2 * * *` (every night at 2), turn on saving to S3, and keep 14 days. Deleted names stay in backups that long, which is what the privacy policy (`/en/privacy`) means by "a limited time".
 3. Run one backup now and check that the file is in the storage.
 4. **Try restoring it.** A backup nobody has restored is only a hope. Download the file, then:
 
@@ -37,16 +37,16 @@ Add your server's host and user to each command. Try it again every few months.
 
 ## 4. Recitation
 
-Create a "Backend/server" app at [dev-console.quran.foundation](https://dev-console.quran.foundation) and set `QF_CLIENT_ID` and `QF_CLIENT_SECRET`. The Listen button then appears. Play a page on a phone, and check that the highlighted verse follows the voice.
+Create a "Backend/server" app at [dev-console.quran.foundation](https://dev-console.quran.foundation) and set `QF_CLIENT_ID` and `QF_CLIENT_SECRET`. Use the production keys with `QF_ENV=production`: the pre-live ones only have surahs 1 and 2 and two reciters. The Listen button, the choice of reciter and the meaning of each ayah then appear. On a phone, press an ayah, listen from it, and check that the highlight follows the voice. Look at one Arabic meaning too: it should come from al-Muyassar.
 
 ## 5. Sign-in with Google and the public page
 
 Both are optional. Do this once the domain works.
 
 1. Open [console.cloud.google.com](https://console.cloud.google.com), create a project, and open **Google Auth Platform**.
-2. Under **Branding**, fill in the site's name, your contact email, `https://khetma.app` as the home page and `https://khetma.app/en/about` as the privacy policy.
+2. Under **Branding**, fill in the site's name, your contact email, `https://khetma.app` as the home page and `https://khetma.app/en/privacy` as the privacy policy.
 3. Under **Audience**, choose **External** and publish the app. While it is in testing, only people you list can sign in.
-4. Under **Clients**, create a **Web application** with exactly this redirect address: `https://khetma.app/api/auth/google/callback`.
+4. Under **Clients**, create a **Web application** with exactly this redirect address: `https://khetma.app/api/auth/google/callback`. To try it on your own computer, add `http://localhost:3100/api/auth/google/callback` as a second one (the port is the one in `APP_URL`).
 5. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from there, and `AUTH_SECRET` from `openssl rand -base64 32`. Keep `AUTH_SECRET` in your password manager as well: if it is lost or changed, accounts forget their khatmas.
 6. Set `ADMIN_EMAILS` to your own Google address. The page of open khatmas then exists, and **My khatmas** shows you **Approve khatmas** once you are signed in. Turn on two-step verification for that Google account.
 
@@ -71,7 +71,8 @@ With `ALERT_WEBHOOK_URL` set, you get a message when a khatma is waiting, at mos
 - Send the link to yourself on WhatsApp and check the preview picture.
 - Use `node scripts/stats.mjs` in the container to see how much it is used.
 
-## 8. Making the repository public
+## 8. If you run your own copy of the repository
 
 - On GitHub, turn on private vulnerability reporting, secret scanning with push protection, and Dependabot alerts.
-- Protect `main` so that changes need the CI check to pass.
+- Protect `main` so that changes need a review and the CI checks to pass.
+- Change the names and links in `.github` and at the top of the README to yours.

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Choices } from '@/components/ui/choices'
 import { FieldError, fieldClass, Input } from '@/components/ui/field'
 import { PlusIcon } from '@/components/ui/icons'
-import { useRouter } from '@/i18n/navigation'
+import { Link, useRouter } from '@/i18n/navigation'
 import { callAction } from '@/lib/call-action'
 import { getDraftName, setDraftName } from '@/lib/draft-name'
 import { counted, digits, longDate } from '@/lib/format'
@@ -215,6 +215,8 @@ export function CreateForm({ canList }: { canList: boolean }) {
       <div className="pt-2">
         <Button type="submit" arrow disabled={pending} aria-busy={pending} className="w-full">{t('submit')}</Button>
         <FieldError>{error?.field === 'form' && error.text}</FieldError>
+        {/* In a new tab, so what is already written here stays. */}
+        <Link href="/privacy" target="_blank" className="tap mx-auto mt-4 block w-fit text-[15px] text-muted underline decoration-dotted underline-offset-4 hover:text-gold">{t('privacy')}</Link>
       </div>
     </form>
     {/* Wide screens: the khatma page taking shape as the form is filled. */}

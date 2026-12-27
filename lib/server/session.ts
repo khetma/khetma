@@ -64,6 +64,7 @@ export async function readerSecret(slug: string): Promise<string | undefined> {
 }
 export const organizerKey = async (slug: string) => (await saved(slug))?.organizer ?? (await readSecret(ORGANIZER + slug))
 export const readerName = async () => (await cookies()).get(NAME)?.value ?? ''
+export const rememberName = async (name: string) => void (await cookies()).set(NAME, name, options())
 
 const listed = async () => ((await cookies()).get(LIST)?.value ?? '').split('.').filter((slug) => slugSchema.safeParse(slug).success)
 

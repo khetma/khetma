@@ -4,6 +4,7 @@ import { Column, Hero, Page, TopBar } from '@/components/khatma/chrome'
 import { ListingChoice } from '@/components/khatma/listing-choice'
 import { CloseKhatma, ManageRow, Unlock } from '@/components/khatma/manage-actions'
 import { DeleteKhatma, EditDetails, NameRow } from '@/components/khatma/manage-details'
+import { StartMore } from '@/components/khatma/more-khatmas'
 import { ProgressBar } from '@/components/khatma/progress-bar'
 import { CopyButton } from '@/components/ui/copy-button'
 import { digits, duration } from '@/lib/format'
@@ -96,10 +97,11 @@ export default async function ManagePage({ params }: SlugParams) {
         <div className="contents lg:flex lg:flex-col lg:gap-9">
         <section className="border-t border-dotted border-gold pt-[22px] lg:border-0 lg:pt-0">
           <h2 className={heading}>{t('keyTitle')}</h2>
-          <p className="text-base leading-[26px] text-muted">{t('keyText')}</p>
+          <p className="mt-2 mb-4 text-base leading-[26px] text-muted">{t('keyText')}</p>
           {/* The key sits after #, which browsers never send to a server or write to its logs. */}
-          <CopyButton value={`${khatmaUrl(locale, slug)}/manage#${await organizerKey(slug)}`} label={t('keyCopy')} copied={share('copied')} />
+          <CopyButton value={`${khatmaUrl(locale, slug)}/manage#${await organizerKey(slug)}`} label={t('keyCopy')} copied={share('copied')} outline />
         </section>
+        {active && <div className="border-t border-dotted border-gold pt-[22px]"><StartMore slug={slug} memorialSlug={khatma.memorialSlug} gender={khatma.gender} /></div>}
         {active && publicListOn() && (khatma.canEdit || (await mayList(slug))) && (
           <section className="flex flex-col gap-2 border-t border-dotted border-gold pt-[22px]">
             <h2 className={heading}>{t('listingTitle')}</h2>

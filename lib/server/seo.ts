@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import type { Locale } from '@/i18n/routing'
 
 /** Pages search engines should list. The sitemap is made from this. */
-export const PUBLIC_PATHS = ['', '/new', '/about'] as const
+export const PUBLIC_PATHS = ['', '/new', '/about', '/privacy'] as const
 
 type Text = { locale: Locale; title: string; description: string }
 

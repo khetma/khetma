@@ -6,9 +6,10 @@ import { PageFooter } from '@/components/khatma/page-footer'
 import { StartAnother } from '@/components/khatma/start-another'
 import { ButtonLink } from '@/components/ui/button'
 import { redirect } from '@/i18n/navigation'
-import { activeKhatma } from '@/lib/server/khatma.service'
+import { runningKhatmas, withRoom } from '@/lib/server/khatma.service'
 import { loadKhatma, type SlugParams } from '@/lib/server/page'
 import { sharedPage } from '@/lib/server/seo'
+import { readerName } from '@/lib/server/session'
 
 export async function generateMetadata({ params }: SlugParams): Promise<Metadata> {
   const { locale, slug } = await params
@@ -22,7 +23,7 @@ export default async function DonePage({ params }: SlugParams) {
   const khatma = await loadKhatma(slug)
   if (khatma.status !== 'completed') return redirect({ href: `/k/${slug}`, locale })
   const t = await getTranslations('done')
-  const activeSlug = await activeKhatma(khatma.memorialSlug)
+  const activeSlug = withRoom(await runningKhatmas(khatma.memorialSlug))
   const readers = [...new Set(khatma.parts.flatMap((part) => part.reader ?? []))].sort((a, b) => a.localeCompare(b, locale))
   return (
     <Page>
@@ -55,6 +56,7 @@ export default async function DonePage({ params }: SlugParams) {
           path={`/${locale}/k/${slug}/done`}
           manage={khatma.isOrganizer && `/k/${slug}/manage`}
           removeNameFrom={khatma.parts.some((part) => part.mine && part.reader) && slug}
+          addNameTo={khatma.parts.some((part) => part.canName) && { slug, savedName: await readerName(), listed: khatma.listing === 'public' }}
         />
       </Column>
     </Page>

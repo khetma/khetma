@@ -3,7 +3,7 @@ import ar from '@/messages/ar.json'
 import en from '@/messages/en.json'
 import { calendarFile, remindAt } from '@/lib/calendar'
 import { slugFromLink } from '@/lib/share-link'
-import { cleanText, createSchema, readerNameSchema, slugSchema } from '@/lib/schemas'
+import { ayahSchema, cleanText, createSchema, readerNameSchema, slugSchema } from '@/lib/schemas'
 import { resolveAudioUrl } from '@/lib/server/audio'
 import { settingsProblems } from '@/lib/server/check-env'
 import { memo } from '@/lib/server/memo'
@@ -116,6 +116,7 @@ describe('recitation', () => {
 
   describe('with a stand-in for the API', () => {
     beforeEach(() => {
+      vi.resetModules()
       vi.stubEnv('QF_CLIENT_ID', 'id')
       vi.stubEnv('QF_CLIENT_SECRET', 'secret')
     })
@@ -140,6 +141,36 @@ describe('recitation', () => {
       await pageAudio(562, 'ar')
       expect(calls.length).toBe(before)
     })
+    it('uses the chosen reciter, and the usual one for a number that is not on the list', async () => {
+      vi.stubGlobal('fetch', async (url: string) => {
+        if (url.endsWith('/oauth2/token')) return Response.json({ access_token: 'token', expires_in: 3600 })
+        const id = /recitations\/(\d+)\/by_page/.exec(url)?.[1]
+        return id
+          ? Response.json({ audio_files: [{ verse_key: '1:1', url: `${id}/001001.mp3` }] })
+          : Response.json({ recitations: [{ id: 6, reciter_name: 'Husary', style: 'Murattal' }, { id: 7, reciter_name: 'Mishari' }] })
+      })
+      const { pageAudio, reciters } = await import('@/lib/server/audio')
+      expect(await reciters('en')).toEqual([{ id: 7, name: 'Mishari', style: '' }, { id: 6, name: 'Husary', style: 'murattal' }])
+      expect(await pageAudio(1, 'en', 6)).toMatchObject({ reciter: 'Husary', files: [{ url: 'https://verses.quran.foundation/6/001001.mp3' }] })
+      expect(await pageAudio(1, 'en', 999)).toMatchObject({ reciter: 'Mishari', files: [{ url: 'https://verses.quran.foundation/7/001001.mp3' }] })
+    })
+    it('gives a meaning as plain words, with its book', async () => {
+      vi.stubGlobal('fetch', async (url: string) => {
+        if (url.endsWith('/oauth2/token')) return Response.json({ access_token: 'token', expires_in: 3600 })
+        if (url.includes('/resources/tafsirs')) return Response.json({ tafsirs: [{ id: 926, name: 'Jalalayn', language_name: 'arabic' }, { id: 16, name: 'Muyassar', language_name: 'arabic', translated_name: { name: 'الميسر' } }] })
+        return Response.json({ tafsirs: url.endsWith('/16?verse_key=2:2') ? [{ text: '<p>أول<sup foot_note="1">1</sup> &amp; ثان</p><script>x</script>' }] : [] })
+      })
+      const { meaning } = await import('@/lib/server/meaning')
+      expect(await meaning('2:2', 'ar')).toEqual({ text: 'أول & ثان\nx', source: 'الميسر' })
+      expect(await meaning('2:3', 'ar')).toBeNull()
+    })
+  })
+})
+
+describe('an ayah in an address', () => {
+  it('has a surah and a number', () => {
+    for (const key of ['1:1', '2:286', '114:6']) expect(ayahSchema.safeParse(key).success).toBe(true)
+    for (const key of ['0:1', '115:1', '2:0', '2', '2:1/../x', '2:1&a=b', '2:1\n']) expect(ayahSchema.safeParse(key).success).toBe(false)
   })
 })
 
@@ -211,7 +242,7 @@ describe('memo', () => {
 describe('search engines', () => {
   it('list every public page in both languages, pointing at each other', () => {
     const entries = sitemapEntries('https://khatma.example')
-    expect(entries.map((entry) => entry.url)).toEqual(['', '/new', '/about'].flatMap((path) => [`https://khatma.example/ar${path}`, `https://khatma.example/en${path}`]))
+    expect(entries.map((entry) => entry.url)).toEqual(['', '/new', '/about', '/privacy'].flatMap((path) => [`https://khatma.example/ar${path}`, `https://khatma.example/en${path}`]))
     expect(entries[0]!.alternates.languages).toEqual({ ar: 'https://khatma.example/ar', en: 'https://khatma.example/en', 'x-default': 'https://khatma.example/ar' })
   })
   it('never list a private page', () => {

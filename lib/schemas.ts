@@ -14,6 +14,8 @@ const text = (max: number) => z.string().max(max * 4).transform(cleanText).pipe(
 
 export const slugSchema = z.string().regex(/^[2-9a-hjkmnp-z]{12}$/)
 export const partSchema = z.coerce.number().int().min(1).max(604)
+/** An ayah, such as 2:255. */
+export const ayahSchema = z.string().regex(/^([1-9]|[1-9]\d|10\d|11[0-4]):[1-9]\d{0,2}$/)
 export const readerNameSchema = text(40).pipe(z.string().min(1))
 
 export const createSchema = z.object({

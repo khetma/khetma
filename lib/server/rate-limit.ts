@@ -13,6 +13,7 @@ const RULES = {
   unlock: { limit: 60, seconds: 600 },
   signIn: { limit: 200, seconds: 600 },
   audio: { limit: 1000, seconds: 600 },
+  meaning: { limit: 1500, seconds: 600 },
 } as const
 
 const CLEANUP_MS = 60_000

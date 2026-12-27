@@ -12,7 +12,7 @@ import * as khatmas from '@/lib/server/khatma.service'
 import { askListing } from '@/lib/server/listing.service'
 import { mayList } from '@/lib/server/page'
 import { withinLimit } from '@/lib/server/rate-limit'
-import { ensureReader, organizerKey, readerSecret, rememberOrganizer, rememberReader } from '@/lib/server/session'
+import { ensureReader, organizerKey, readerSecret, rememberName, rememberOrganizer, rememberReader } from '@/lib/server/session'
 import { isSecret } from '@/lib/server/tokens'
 
 /**
@@ -33,11 +33,12 @@ export async function createKhatmaAction(form: FormData): Promise<{ ok: true; sl
   return { ok: true, slug }
 }
 
-export async function startAnotherAction(memorialSlug: string): Promise<{ ok: true; slug: string } | Failure> {
+export async function startAnotherAction(memorialSlug: string, from?: string): Promise<{ ok: true; slug: string } | Failure> {
   const slug = slugSchema.safeParse(memorialSlug)
-  if (!slug.success) return { ok: false, error: 'invalid' }
+  const source = slugSchema.optional().safeParse(from)
+  if (!slug.success || !source.success) return { ok: false, error: 'invalid' }
   if (!(await withinLimit('create'))) return { ok: false, error: 'rate_limited' }
-  const created = await khatmas.startAnother(slug.data)
+  const created = await khatmas.startAnother(slug.data, source.data ? { slug: source.data, organizer: await organizerKey(source.data) } : undefined)
   if (!created) return { ok: false, error: 'not_allowed' }
   await rememberOrganizer(created.slug, created.organizerKey)
   return { ok: true, slug: created.slug }
@@ -141,9 +142,20 @@ export async function removeNameAction(slug: string, name?: string): Promise<boo
   if (!auth) return false
   const removed = await (parsed.data === undefined
     ? khatmas.removeOwnName(auth.slug, auth.secret)
-    : khatmas.removeName(auth.slug, auth.secret, parsed.data))
+    : khatmas.removeName(auth.slug, auth.secret, parsed.data, await readerSecret(auth.slug)))
   revalidatePath('/[locale]/k/[slug]', 'layout')
   return removed
+}
+
+/** Puts a reader's name back on the parts they took it off. */
+export async function addNameAction(slug: string, name: string): Promise<boolean> {
+  const parsed = readerNameSchema.safeParse(name)
+  const auth = parsed.success && (await authorize(slug, 1, 'reader'))
+  if (!auth) return false
+  const added = await khatmas.addOwnName(auth.slug, auth.secret, parsed.data)
+  if (added) await rememberName(parsed.data)
+  revalidatePath('/[locale]/k/[slug]', 'layout')
+  return added
 }
 
 /** Trades the key in a private organizer link for the cookie. */

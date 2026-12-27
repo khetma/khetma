@@ -20,7 +20,10 @@ export function ListingChoice({ slug, listing }: { slug: string; listing: Listin
   const asks = listing === 'private' || listing === 'refused'
   return (
     <div>
-      <p role="status" className="mb-4 text-base leading-[26px] text-muted">{t('listing', { listing })}</p>
+      <div role="status" className="mb-4">
+        <p className="text-[17px] leading-7 text-gold">{t('listingState', { listing })}</p>
+        <p className="text-base leading-[26px] text-muted">{t('listing', { listing })}</p>
+      </div>
       <Button
         variant="outline"
         className="w-full"
@@ -31,7 +34,7 @@ export function ListingChoice({ slug, listing }: { slug: string; listing: Listin
           router.refresh()
         })}
       >
-        {asks ? t('listingAsk') : t('listingStop')}
+        {t('listingButton', { listing })}
       </Button>
       <FieldError>{failed && app('error')}</FieldError>
     </div>

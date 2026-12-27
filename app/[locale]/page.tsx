@@ -211,6 +211,7 @@ export default function HomePage() {
       <footer className={styles.footer}>
         <a className="tap" href="https://tanzil.net" target="_blank" rel="noopener noreferrer">{t('mushafSource')}</a>
         {publicListOn() && <Link className="tap" href="/open">{t('navOpen')}</Link>}
+        <Link className="tap" href="/privacy">{t('privacy')}</Link>
         <Link className="tap" href="/about">{t('about')}</Link>
       </footer>
     </div>

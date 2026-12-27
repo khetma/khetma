@@ -22,12 +22,14 @@ type Props = {
   holdMinutes: number
   first: number
   parts: BoardPart[]
+  /** Open parts that are not in `parts`. */
+  moreOpen?: number
   savedName: string
   listed: boolean
   onClose: () => void
 }
 
-export function ClaimSheet({ slug, split, holdMinutes, first, parts, savedName, listed, onClose }: Props) {
+export function ClaimSheet({ slug, split, holdMinutes, first, parts, moreOpen = 0, savedName, listed, onClose }: Props) {
   const t = useTranslations('claim')
   const app = useTranslations('app')
   const names = useTranslations('part')
@@ -121,7 +123,7 @@ export function ClaimSheet({ slug, split, holdMinutes, first, parts, savedName, 
             </h2>
             <p className="text-[17px] leading-[29px] text-muted">
               {taken.reader && `${t('takenBy', { name: taken.reader })} `}
-              {open.length ? t('stillOpen', { available: names('available', { kind: split, ...counted(locale, open.length) }) }) : t('noneOpen')}
+              {open.length ? t('stillOpen', { available: names('available', { kind: split, ...counted(locale, open.length + moreOpen) }) }) : t('noneOpen')}
             </p>
           </div>
         ) : (

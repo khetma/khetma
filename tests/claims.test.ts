@@ -144,12 +144,39 @@ describe.skipIf(!url)('claims', () => {
     const khatma = (await service.getKhatma(slug))!
     expect(khatma.status).toBe('completed')
     const memorial = (await service.getMemorial(khatma.memorialSlug))!
-    expect(memorial).toMatchObject({ activeSlug: null, completed: [{ slug, readers: total }] })
+    expect(memorial).toMatchObject({ running: [], completed: [{ slug, readers: total }] })
 
     // Two relatives press "start another" at the same moment.
     const started = await Promise.all([service.startAnother(memorial.slug), service.startAnother(memorial.slug)])
     expect(started.filter(Boolean)).toHaveLength(1)
     expect((await service.getKhatma(started.find(Boolean)!.slug))!.counts.total).toBe(total)
+  })
+
+  it('runs several khatmas for one person: the organizer any time, others once it is full', async () => {
+    const { slug, organizerKey } = await create({ split: 'custom', pagesPerPart: 40, targetDate: '2999-01-01' })
+    const { memorialSlug, counts } = (await service.getKhatma(slug))!
+    const all = Array.from({ length: counts.total }, (_, i) => i + 1)
+    expect(await service.startAnother(memorialSlug, { slug, organizer: newSecret() })).toBeNull()
+    // A key only counts for its own khatma, and only for the person it was made for.
+    const stranger = await create()
+    expect(await service.startAnother(memorialSlug, { slug: stranger.slug, organizer: stranger.organizerKey })).toBeNull()
+    const second = (await service.startAnother(memorialSlug, { slug, organizer: organizerKey }))!
+    expect(await service.getKhatma(second.slug)).toMatchObject({ memorialSlug, split: 'custom', targetDate: '2999-01-01', counts: { open: counts.total } })
+    for (const n of all) await service.claimParts(slug, [n], 'أحمد', newSecret())
+    let running = await service.runningKhatmas(memorialSlug)
+    expect(running).toMatchObject([{ slug, open: 0, reading: counts.total }, { slug: second.slug, open: counts.total }])
+    expect(service.withRoom(running)).toBe(second.slug)
+    expect(await service.startAnother(memorialSlug)).toBeNull()
+    for (const n of all) await service.claimParts(second.slug, [n], 'منى', newSecret())
+    // Everything is taken: two relatives press at once, and one khatma is started.
+    const started = await Promise.all([service.startAnother(memorialSlug), service.startAnother(memorialSlug)])
+    expect(started.filter(Boolean)).toHaveLength(1)
+    // A claim that ran out is room again.
+    await expire(slug)
+    running = await service.runningKhatmas(memorialSlug)
+    expect(running[0]).toMatchObject({ slug, open: counts.total, reading: 0 })
+    for (let i = running.length; i < service.MAX_RUNNING; i++) expect(await service.startAnother(memorialSlug, { slug, organizer: organizerKey })).not.toBeNull()
+    expect(await service.startAnother(memorialSlug, { slug, organizer: organizerKey })).toBeNull()
   })
 
   it('changes the fingerprint when a part changes hands, and only then', async () => {
@@ -189,7 +216,7 @@ describe.skipIf(!url)('claims', () => {
       [memorialSlug],
     )
     const page = async (n: number) => (await service.getMemorial(memorialSlug, n))!
-    expect(await page(1)).toMatchObject({ total: 130, pages: 3, page: 1, first: 71, activeSlug: slug })
+    expect(await page(1)).toMatchObject({ total: 130, pages: 3, page: 1, first: 71, running: [{ slug }] })
     expect((await page(1)).completed.at(-1)).toMatchObject({ slug: 'old130', readers: 130 })
     expect(await page(3)).toMatchObject({ page: 3, first: 1 })
     expect((await page(3)).completed.map((k) => k.slug)).toEqual(Array.from({ length: 10 }, (_, i) => `old${i + 1}`))
@@ -231,7 +258,7 @@ describe.skipIf(!url)('claims', () => {
     expect(await service.deleteKhatma(first.slug, second.organizerKey)).toBe(false)
     expect(await service.deleteKhatma(first.slug, first.organizerKey)).toBe(true)
     expect(await service.getKhatma(first.slug)).toBeNull()
-    expect(await service.getMemorial(memorialSlug)).toMatchObject({ activeSlug: second.slug })
+    expect(await service.getMemorial(memorialSlug)).toMatchObject({ running: [{ slug: second.slug }] })
     expect(await service.deleteKhatma(second.slug, second.organizerKey)).toBe(true)
     expect(await service.getMemorial(memorialSlug)).toBeNull()
   })
@@ -268,6 +295,34 @@ describe.skipIf(!url)('claims', () => {
     expect(await service.removeName(slug, organizerKey, 'منى')).toBe(true)
     const { rows } = await db.query('SELECT count(reader_name)::int AS names FROM parts p JOIN khatmas k ON k.id = p.khatma_id WHERE k.slug = $1', [slug])
     expect(rows[0].names).toBe(0)
+  })
+
+  it('lets a reader put their own name back, but not one the organizer removed', async () => {
+    const { slug, organizerKey } = await create()
+    const [ahmad, mona, boss] = [newSecret(), newSecret(), newSecret()]
+    await service.claimParts(slug, [1, 2], 'أحمد', ahmad)
+    await service.claimParts(slug, [3], 'منى', mona)
+    await service.claimParts(slug, [4], 'سعاد', boss)
+    await service.finishPart(slug, 1, ahmad)
+    expect(await service.addOwnName(slug, ahmad, 'غيره')).toBe(false)
+    await service.removeOwnName(slug, ahmad)
+    expect(await part(slug, 1, ahmad)).toMatchObject({ canName: true })
+    expect(await part(slug, 1, mona)).toMatchObject({ canName: false })
+    expect(await service.addOwnName(slug, newSecret(), 'غريب')).toBe(false)
+    expect(await service.addOwnName(slug, ahmad, 'أحمد')).toBe(true)
+    expect(await part(slug, 1, ahmad)).toMatchObject({ reader: 'أحمد', canName: false })
+    expect(await part(slug, 2)).toMatchObject({ reader: 'أحمد' })
+    // Taken off by the organizer: it stays off, until the part is claimed again.
+    await service.removeName(slug, organizerKey, 'منى', boss)
+    expect(await part(slug, 3, mona)).toMatchObject({ reader: null, canName: false })
+    expect(await service.addOwnName(slug, mona, 'منى')).toBe(false)
+    await service.releasePart(slug, 3, { reader: mona })
+    await service.claimParts(slug, [3], 'علي', ahmad)
+    await service.removeOwnName(slug, ahmad)
+    expect(await part(slug, 3, ahmad)).toMatchObject({ canName: true })
+    // An organizer who reads too, and took their own name off the list.
+    await service.removeName(slug, organizerKey, 'سعاد', boss)
+    expect(await service.addOwnName(slug, boss, 'سعاد')).toBe(true)
   })
 
   it('stores no secret in the database', async () => {

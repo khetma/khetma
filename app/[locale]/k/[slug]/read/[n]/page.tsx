@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
+import { cookies } from 'next/headers'
 import { Column, Page, TopBar } from '@/components/khatma/chrome'
 import { Reader } from '@/components/khatma/reader'
 import { Link, redirect } from '@/i18n/navigation'
@@ -57,6 +58,7 @@ export default async function ReadPage({ params, searchParams }: Props) {
           pages={range.pages}
           sheets={sheets}
           audio={audioEnabled()}
+          reciter={Number((await cookies()).get('reciter')?.value) || null}
         />
       </Column>
     </Page>

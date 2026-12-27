@@ -10,7 +10,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!(await withinLimit('audio'))) return NextResponse.json({ error: 'rate_limited' }, { status: 429 })
   try {
     const locale = request.nextUrl.searchParams.get('locale') === 'en' ? 'en' : 'ar'
-    return NextResponse.json(await pageAudio(page.data, locale), { headers: { 'Cache-Control': 'private, max-age=3600' } })
+    const reciter = Number(request.nextUrl.searchParams.get('reciter')) || undefined
+    return NextResponse.json(await pageAudio(page.data, locale, reciter), { headers: { 'Cache-Control': 'private, max-age=3600' } })
   } catch (error) {
     console.error('[audio]', error instanceof Error ? error.message : error)
     return NextResponse.json({ error: 'unavailable' }, { status: 502 })

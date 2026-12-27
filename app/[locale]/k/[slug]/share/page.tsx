@@ -2,20 +2,25 @@ import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import { ArchCard } from '@/components/khatma/arch'
 import { Hero, Page, TopBar } from '@/components/khatma/chrome'
+import { OwnPart } from '@/components/khatma/own-part'
 import { QrCode } from '@/components/khatma/qr-code'
 import { SignInButton } from '@/components/khatma/sign-in'
 import { buttonVariants, ButtonLink } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
 import { ArrowIcon } from '@/components/ui/icons'
+import { boardParts } from '@/lib/server/board'
 import { signInOn } from '@/lib/server/env'
 import { khatmaUrl, loadKhatma, type SlugParams } from '@/lib/server/page'
 import { PRIVATE } from '@/lib/server/seo'
-import { currentAccount, organizerKey } from '@/lib/server/session'
+import { currentAccount, organizerKey, readerName } from '@/lib/server/session'
 import { shareMessage } from '@/lib/server/share'
 
 export async function generateMetadata(): Promise<Metadata> {
   return { ...PRIVATE, title: (await getTranslations('share'))('title') }
 }
+
+/** Parts offered here. A khatma split by page has 604, and its own page shows them all. */
+const OFFERED = 30
 
 export default async function SharePage({ params }: SlugParams) {
   const { locale, slug } = await params
@@ -26,6 +31,9 @@ export default async function SharePage({ params }: SlugParams) {
   const wideTitle = (await getTranslations('claim'))('backToKhatma')
   const account = await currentAccount()
   const manage = await getTranslations('manage')
+  const board = await getTranslations('khatma')
+  const own = khatma.parts.find((part) => part.mine && part.status === 'claimed')
+  const open = khatma.status === 'active' ? khatma.parts.filter((part) => part.status === 'open') : []
   const qr = (
     <>
       <QrCode value={url} label={t('qr')} />
@@ -57,8 +65,27 @@ export default async function SharePage({ params }: SlugParams) {
               <CopyButton value={url} label={t('copy')} copied={t('copied')} />
             </div>
           </div>
+          {khatma.status === 'active' && (own || open.length > 0) && (
+            <section className="mt-6 flex flex-col gap-2 border-t border-dotted border-gold pt-5 lg:mt-7">
+              <h2 className="font-display text-[27px] leading-10">{own ? t('ownHeld') : t('own', { kind: khatma.split })}</h2>
+              <p className="pb-2 text-base leading-7 text-soft">{own ? t('ownHeldText') : t('ownText')}</p>
+              {own ? (
+                <ButtonLink variant="outline" href={`/k/${slug}/read/${own.n}`} className="lg:self-start">{board('continue')}</ButtonLink>
+              ) : (
+                <OwnPart
+                  slug={slug}
+                  split={khatma.split}
+                  holdMinutes={khatma.holdMinutes}
+                  parts={boardParts(khatma, open.slice(0, OFFERED), locale)}
+                  moreOpen={Math.max(0, open.length - OFFERED)}
+                  savedName={await readerName()}
+                  listed={khatma.listing === 'public'}
+                />
+              )}
+            </section>
+          )}
+          <ButtonLink variant="text" href={`/k/${slug}`} className="mt-3 lg:self-start lg:px-0">{!own && open.length > OFFERED ? t('openAll') : t('open')}</ButtonLink>
           <div className="mt-[22px] flex flex-col items-center gap-3.5 lg:hidden">{qr}</div>
-          <ButtonLink variant="text" href={`/k/${slug}`} className="mt-6 lg:mt-3 lg:self-start lg:px-0">{t('open')}</ButtonLink>
           {khatma.isOrganizer && (
             <section className="mt-6 flex flex-col gap-2 border-t border-dotted border-gold pt-5 pb-4 lg:mt-5">
               <h2 className="font-display text-[27px] leading-10">{t('keepTitle')}</h2>

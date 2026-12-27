@@ -36,7 +36,8 @@
   --ink-muted: #59635b;
   --ink-gold: #7c5c1c;
   --paper-line: #a98544;
-  --paper-mark: #e9d9ac;
+  /* See-through: a solid colour hides the marks of the line above it. */
+  --paper-mark: rgb(190 145 10 / 0.28);
 }
 
 /* Colours from the design canvas. Light swaps the values only. */
@@ -53,6 +54,7 @@
   --line-strong: rgb(216 188 130 / 0.6);
   --tile: rgb(216 188 130 / 0.09);
   --reading: #5f8c73;
+  --on-reading: #070d0a;
   --track: #39443d;
   --card: #0c1511;
   --photo: #1b2a22;
@@ -88,6 +90,7 @@
     --line-strong: rgb(31 74 56 / 0.6);
     --tile: rgb(31 74 56 / 0.07);
     --reading: #8db19c;
+    --on-reading: #14201a;
     --track: #cad5ce;
     --card: #f9fcfa;
     --photo: #dae4dd;
@@ -122,6 +125,7 @@
   --color-line-strong: var(--line-strong);
   --color-tile: var(--tile);
   --color-reading: var(--reading);
+  --color-on-reading: var(--on-reading);
   --color-track: var(--track);
   --color-card: var(--card);
   --color-photo: var(--photo);
@@ -221,6 +225,9 @@
   .sheet[open] { animation: sheet-in 220ms ease-out; }
   @keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } }
 }
+
+/* Light and dark: lib/theme-change.ts opens the new one in a circle, so the browser's own fade is off. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 
 /* Shown only when the next page takes longer than a moment. */
 .pending-bar {

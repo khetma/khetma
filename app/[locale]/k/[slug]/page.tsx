@@ -2,11 +2,15 @@ import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import { Hero, Page, WideBar } from '@/components/khatma/chrome'
 import { KhatmaBoard } from '@/components/khatma/khatma-board'
+import { RunningKhatmas, StartMore } from '@/components/khatma/more-khatmas'
 import { PageFooter } from '@/components/khatma/page-footer'
+import { StartAnother } from '@/components/khatma/start-another'
 import { LanguageSwitch } from '@/components/khatma/switches'
 import { BackIcon } from '@/components/ui/icons'
 import { Link, redirect } from '@/i18n/navigation'
-import { partRange, partSurahs } from '@/lib/quran/parts'
+import { ButtonLink } from '@/components/ui/button'
+import { boardParts } from '@/lib/server/board'
+import { runningKhatmas, withRoom } from '@/lib/server/khatma.service'
 import { loadKhatma, type SlugParams } from '@/lib/server/page'
 import { sharedPage } from '@/lib/server/seo'
 import { readerName } from '@/lib/server/session'
@@ -24,13 +28,18 @@ export default async function KhatmaPage({ params }: SlugParams) {
   if (khatma.status === 'completed') redirect({ href: `/k/${slug}/done`, locale })
   const t = await getTranslations('khatma')
   const app = await getTranslations('app')
-
-  const parts = khatma.parts.map(({ n, status, reader, minutesLeft, mine }) => {
-    if (status !== 'open') return { n, status, reader, minutesLeft, mine }
-    const range = partRange(khatma.split, khatma.pagesPerPart, n)
-    const [from, to] = partSurahs(range).map((surah) => (locale === 'ar' ? surah.name : surah.tname))
-    return { n, status, reader, minutesLeft, mine, about: { from: from!, to: to!, pages: range.pages } }
-  })
+  const more = await getTranslations('more')
+  const running = await runningKhatmas(khatma.memorialSlug)
+  // Strangers find a public khatma. It must not lead them to the family's private ones.
+  const others = running.filter((other) => other.slug !== slug && (khatma.listing !== 'public' || khatma.isOrganizer || other.listing === 'public'))
+  const active = khatma.status === 'active'
+  const mayStart = active && (khatma.isOrganizer || !withRoom(running))
+  const next = withRoom(others)
+  // Takes the place of the claim button when nothing is left to claim.
+  const full = next
+    ? <ButtonLink href={`/k/${next}`} arrow className="flex-1">{more('joinOther')}</ButtonLink>
+    : mayStart && <StartAnother memorialSlug={khatma.memorialSlug} from={slug} activeSlug={null} label={(await getTranslations('done'))('another', { gender: khatma.gender })} className="flex-1" />
+  const fullShown = khatma.counts.open === 0 && !khatma.parts.some((part) => part.mine && part.status === 'claimed')
 
   const manage = khatma.isOrganizer && (
     <Link href={`/k/${slug}/manage`} className="flex h-11 items-center px-2 text-[15px] text-gold">{t('manage')}</Link>
@@ -56,10 +65,13 @@ export default async function KhatmaPage({ params }: SlugParams) {
         holdMinutes={khatma.holdMinutes}
         closed={khatma.status === 'closed'}
         counts={khatma.counts}
-        parts={parts}
+        parts={boardParts(khatma, khatma.parts, locale)}
         savedName={await readerName()}
         listed={khatma.listing === 'public'}
+        full={full}
       >
+        <RunningKhatmas khatmas={others} title={more('others', { gender: khatma.gender })} />
+        {mayStart && !(fullShown && !next) && <StartMore slug={slug} memorialSlug={khatma.memorialSlug} gender={khatma.gender} />}
         <PageFooter
           path={`/${locale}/k/${slug}`}
           device={khatma.status === 'active' && khatma.counts.reading > 0 && {
@@ -67,6 +79,7 @@ export default async function KhatmaPage({ params }: SlugParams) {
             holds: khatma.parts.some((part) => part.mine && part.status === 'claimed'),
           }}
           removeNameFrom={khatma.parts.some((part) => part.mine && part.reader) && slug}
+          addNameTo={khatma.parts.some((part) => part.canName) && { slug, savedName: await readerName(), listed: khatma.listing === 'public' }}
         />
       </KhatmaBoard>
     </Page>

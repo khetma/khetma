@@ -8,12 +8,18 @@ export type MushafBlock = {
   ayahs: { key: string; number: number; text: string }[]
 }
 
+const mark = (number: number) => `\u06dd${digits('ar', number)}`
+
 /** One mushaf page on paper. The Quran text is always Arabic and right to left, in both languages. */
-export function MushafPage({ blocks, page, playing, className }: {
+export function MushafPage({ blocks, page, playing, className, ayahLabel, onAyah }: {
   blocks: MushafBlock[]
   page: number
   playing: string | null
   className?: string
+  /** Names the button on each ayah's number. */
+  ayahLabel?: (number: number) => string
+  /** Makes every ayah something to press. */
+  onAyah?: (key: string) => void
 }) {
   return (
     <article lang="ar" dir="rtl" className={cn('flex-col bg-paper p-[9px] text-ink', className ?? 'flex')}>
@@ -25,8 +31,20 @@ export function MushafPage({ blocks, page, playing, className }: {
               {block.bismillah && <p className="font-quran text-2xl leading-[52px]">{block.bismillah}</p>}
               <p className="w-full text-justify font-quran text-[23px] leading-[51px] lg:text-[26px] lg:leading-[56px]" style={{ textAlignLast: 'center' }}>
                 {block.ayahs.map((ayah) => (
-                  <span key={ayah.key} data-ayah={ayah.key} className={cn(playing === ayah.key && 'bg-paper-mark')}>
-                    {ayah.text} <span className="text-ink-gold">{`\u06dd${digits('ar', ayah.number)}`}</span>{' '}
+                  <span
+                    key={ayah.key}
+                    data-ayah={ayah.key}
+                    className={cn(playing === ayah.key ? 'bg-paper-mark' : onAyah && 'hover:bg-paper-mark/45', onAyah && 'cursor-pointer')}
+                    // Selecting text to copy it also ends in a click.
+                    onClick={onAyah && (() => window.getSelection()?.isCollapsed !== false && onAyah(ayah.key))}
+                  >
+                    {ayah.text}{' '}
+                    {/* The number is the real button, for keyboards and screen readers. */}
+                    {onAyah ? (
+                      <button type="button" aria-haspopup="dialog" aria-label={ayahLabel?.(ayah.number)} className="text-ink-gold">{mark(ayah.number)}</button>
+                    ) : (
+                      <span className="text-ink-gold">{mark(ayah.number)}</span>
+                    )}{' '}
                   </span>
                 ))}
               </p>

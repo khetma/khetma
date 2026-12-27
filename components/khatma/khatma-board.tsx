@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from 'next-intl'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Button, ButtonLink } from '@/components/ui/button'
+import { CheckIcon } from '@/components/ui/icons'
 import { Link, useRouter } from '@/i18n/navigation'
 import { digits, duration } from '@/lib/format'
 import type { Locale } from '@/i18n/routing'
@@ -40,11 +41,13 @@ type Props = {
   savedName: string
   /** On the public page, where strangers can find it. */
   listed: boolean
+  /** Instead of the claim button, when every part is taken. */
+  full?: ReactNode
   /** Shown under the parts. */
   children?: ReactNode
 }
 
-export function KhatmaBoard({ slug, version, name, dua, split, holdMinutes, closed, counts, parts, savedName, listed, children }: Props) {
+export function KhatmaBoard({ slug, version, name, dua, split, holdMinutes, closed, counts, parts, savedName, listed, full, children }: Props) {
   const t = useTranslations('khatma')
   const app = useTranslations('app')
   const time = useTranslations('time')
@@ -95,7 +98,8 @@ export function KhatmaBoard({ slug, version, name, dua, split, holdMinutes, clos
       {!closed && !own && firstOpen && (
         <Button className="flex-1" onClick={() => setPicked(firstOpen.n)}>{t('claim', { kind: split })}</Button>
       )}
-      <ButtonLink variant="outline" href={`/k/${slug}/share`} className={cn('md:px-[34px]', (closed || (!own && !firstOpen)) && 'flex-1')}>
+      {!closed && !own && !firstOpen && full}
+      <ButtonLink variant="outline" href={`/k/${slug}/share`} className={cn('md:px-[34px]', (closed || (!own && !firstOpen && !full)) && 'flex-1')}>
         {app('share')}
       </ButtonLink>
     </div>
@@ -185,18 +189,23 @@ function Tile({ part, split, closed, href, onPick, texts: { t, time, names }, lo
     return (
       <div className={cn(box, 'bg-tile text-muted')}>
         {number()}
-        <span className={small}><span dir="auto" className="block truncate text-fg">{part.reader} </span>{t('done')}</span>
+        <span className={small}>
+          <span dir="auto" className="block truncate text-fg">{part.reader} </span>
+          <span className="flex items-center justify-center gap-1.5 text-gold"><CheckIcon />{t('done')}</span>
+        </span>
       </div>
     )
   }
+  // The same green as "being read" in the progress bar.
+  const claimed = cn(box, 'bg-reading text-on-reading')
   const content = (
     <>
       {number()}
       <span className={small}>
         <span dir="auto" className="block truncate">{part.reader} </span>
-        <span className="text-muted">{time('left', duration(locale, part.minutesLeft ?? 0))}</span>
+        <span>{time('left', duration(locale, part.minutesLeft ?? 0))}</span>
       </span>
     </>
   )
-  return part.mine && !closed ? <Link href={href} className={cn(box, 'transition-colors hover:bg-tile')}>{content}</Link> : <div className={box}>{content}</div>
+  return part.mine && !closed ? <Link href={href} className={cn(claimed, 'transition-opacity hover:opacity-85 active:opacity-70')}>{content}</Link> : <div className={claimed}>{content}</div>
 }

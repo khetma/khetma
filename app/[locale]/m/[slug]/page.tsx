@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server'
 import { cache } from 'react'
 import { LitArch } from '@/components/khatma/arch'
 import { Column, Hero, Page, TopBar } from '@/components/khatma/chrome'
+import { RunningKhatmas } from '@/components/khatma/more-khatmas'
 import { PageFooter } from '@/components/khatma/page-footer'
 import { ShareButton } from '@/components/khatma/share-button'
 import { StartAnother } from '@/components/khatma/start-another'
@@ -11,7 +12,7 @@ import { Link } from '@/i18n/navigation'
 import { counted, dayAndYear, digits } from '@/lib/format'
 import { slugSchema } from '@/lib/schemas'
 import { appUrl } from '@/lib/server/env'
-import { getMemorial } from '@/lib/server/khatma.service'
+import { getMemorial, withRoom } from '@/lib/server/khatma.service'
 import type { SlugParams } from '@/lib/server/page'
 import { sharedPage } from '@/lib/server/seo'
 import { cn } from '@/lib/utils'
@@ -39,11 +40,11 @@ export default async function MemorialPage({ params, searchParams }: Props) {
   const { locale, slug } = await params
   const memorial = await load(slug, await pageNumber(searchParams))
   const t = await getTranslations('memorial')
-  const { gender, completed, first, name, page, pages, total } = memorial
-  const last = memorial.activeSlug ?? completed.at(-1)?.slug
+  const { gender, completed, first, name, page, pages, running, total } = memorial
+  const last = running[0]?.slug ?? completed.at(-1)?.slug
   const actions = (
     <>
-      <StartAnother className="flex-1" memorialSlug={slug} activeSlug={memorial.activeSlug} label={t('start')} />
+      <StartAnother className="flex-1" memorialSlug={slug} activeSlug={withRoom(running)} label={t('start')} />
       <ShareButton url={`${appUrl()}/${locale}/m/${slug}`} title={name} />
     </>
   )
@@ -59,6 +60,8 @@ export default async function MemorialPage({ params, searchParams }: Props) {
           </div>
           <div className="hidden w-[460px] shrink-0 gap-3 lg:flex">{actions}</div>
         </div>
+        {/* With only one, the button above opens it. */}
+        {(running.length > 1 || (running[0] && !running[0].open)) && <RunningKhatmas khatmas={running} title={(await getTranslations('more'))('running', { gender })} />}
         <div className="flex flex-col gap-[18px]">
           <h2 className="text-center text-[17px] leading-[26px] text-gold lg:text-start lg:text-xl">{t('count', { gender, ...counted(locale, total) })}</h2>
           <div className="grid grid-cols-3 gap-2.5 lg:grid-cols-[repeat(auto-fill,minmax(190px,1fr))] lg:gap-6">
