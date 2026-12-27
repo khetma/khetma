@@ -75,4 +75,4 @@ With `ALERT_WEBHOOK_URL` set, you get a message when a khatma is waiting, at mos
 
 - On GitHub, turn on private vulnerability reporting, secret scanning with push protection, and Dependabot alerts.
 - Protect `main` so that changes need a review and the CI checks to pass.
-- Change the names and links in `.github` and at the top of the README to yours.
+- Add a `.github/CODEOWNERS` file that names who reviews changes.

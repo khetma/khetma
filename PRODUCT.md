@@ -36,7 +36,7 @@ The whole khatma lives behind one link: claiming, the Quran text itself, saved r
 - No photos of the deceased for now.
 - Khatma and memorial pages carry people's names, so search engines are asked not to index them.
 - Arabic is the default and reads right to left. English has the same features.
-- The project is to be published as open source.
+- The project is open source under the MIT licence.
 
 ## Brand Commitments
 

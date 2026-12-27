@@ -4,6 +4,16 @@ Read the whole Quran together, on behalf of someone you have lost. One person st
 
 Arabic first, with English. Dark and light themes.
 
+[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml) [![MIT licence](https://img.shields.io/badge/licence-MIT-1f4a38)](LICENSE)
+
+![A khatma being read: each part shows who is reading it and what is left](docs/images/khatma.jpg)
+
+![The start page in Arabic: write a name, and the link is ready](docs/images/start.jpg)
+
+**Help is welcome:** code, translations, design, or a careful eye on the Arabic. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
+<p dir="rtl">اقرؤوا القرآن كاملًا معًا عن روح من فقدتم. يبدأ أحدكم الختمة ويرسل الرابط، ويحجز كل قارئ جزءًا ويقرؤه داخل التطبيق. مجانًا، بلا حساب ولا إعلانات. المشروع مفتوح المصدر، ومشاركتكم فيه مرحّب بها بالعربية أو الإنجليزية.</p>
+
 ## Run it
 
 You need Node 24 and Docker.
@@ -46,7 +56,7 @@ Build the `Dockerfile` and give it a Postgres database. It migrates the database
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `AUTH_SECRET` | optional: sign-in with Google, so people find their khatmas on every device. Never change `AUTH_SECRET` |
 | `ADMIN_EMAILS` | optional: who may approve khatmas for the public page. Without it there is no public page |
 | `ALERT_WEBHOOK_URL` | recommended; a Slack or Discord webhook that is told when something breaks |
-| `QF_CLIENT_ID`, `QF_CLIENT_SECRET` | optional; without them the Listen button is hidden |
+| `QF_CLIENT_ID`, `QF_CLIENT_SECRET` | optional; without them listening and the meaning of an ayah are hidden |
 
 Also set `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` as a **build** variable (`openssl rand -base64 32`) and keep it the same. Pages that are open during an update then keep working. Without it they reload themselves once.
 
@@ -70,7 +80,8 @@ On the server, run `node scripts/stats.mjs` or `node scripts/remove.mjs` inside 
 - **Another device:** WhatsApp opens links in a browser of its own, so a claim made there is unknown to Safari or Chrome. A reader can copy a private link that carries their claims in that one khatma to another browser. Each khatma has its own reader key, made from the browser's secret, so the link opens nothing else.
 - **Accounts** are optional (`lib/server/session.ts`). An account stores the same keys the cookies would hold, encrypted with `AUTH_SECRET`, so every permission check stays the one above and a copy of the database opens nothing. Signing in moves this browser's keys into the account, and signing out leaves none behind.
 - **Public page** (`/open`): private is the default. A creator asks, somebody in `ADMIN_EMAILS` answers at `/admin`, one by one or many at once. An answer counts only for the text that was read: correcting the name or prayer sends the khatma back to waiting.
-- **Names** can be taken off: readers remove their own, and the organizer can correct the name of the deceased, remove a reader's name, or delete the khatma. Only whoever made the first khatma for a person can change that person's name, because anyone with the link can start the next one.
+- **Names** can be taken off: readers remove their own and can put it back, and the organizer can correct the name of the deceased, remove a reader's name (which that reader can't put back), or delete the khatma. Only whoever made the first khatma for a person can change that person's name, because anyone with the link can start the next one.
+- **Several khatmas at once** can be read for one person (up to 20). The organizer can start another at any time, and anyone else once no part is left to claim.
 - **Many visitors:** an open khatma page asks a tiny `/api/khatma/…/version` address every 30 seconds and reloads only when something changed. Rate limits are per network address and set high enough for a mosque or a mobile carrier behind one address. To grow, run more copies of the container; they share nothing but Postgres.
 - **Search engines** get `/sitemap.xml`, `/robots.txt` and a share picture per language (`public/images/share-*.jpg`). Public pages are listed in `lib/server/seo.ts`.
 - **Links** carry a random 12-character id, because anyone with the link can see readers' names. Those pages ask search engines not to index them.
@@ -84,4 +95,4 @@ On the server, run `node scripts/stats.mjs` or `node scripts/remove.mjs` inside 
 - **Recitation:** streamed from the [Quran Foundation](https://api-docs.quran.foundation) API under its [developer terms](https://api-docs.quran.foundation/legal/developer-terms/). Recordings are never copied or stored. Every deployment needs its own API account.
 - **Fonts:** Amiri, Amiri Quran, Reem Kufi and IBM Plex Sans Arabic, SIL Open Font License.
 
-The code is under the [MIT licence](LICENSE). The Quran text, recordings and fonts keep their own licences above. See [CONTRIBUTING.md](CONTRIBUTING.md) to help and [SECURITY.md](SECURITY.md) to report a security problem.
+The code is under the [MIT licence](LICENSE). The Quran text, recordings and fonts keep their own licences above. See [CONTRIBUTING.md](CONTRIBUTING.md) to help, [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for how we treat each other, and [SECURITY.md](SECURITY.md) to report a security problem.
