@@ -1,0 +1,80 @@
+# ختمة (Khatma)
+
+Read the whole Quran together, on behalf of someone you have lost. One person starts a khatma and shares a link. Each reader claims a part, reads it in the app, and marks it done. No accounts and no ads.
+
+Arabic first, with English. Dark and light themes.
+
+## Run it
+
+You need Node 24 and Docker.
+
+```bash
+cp .env.example .env.local
+docker compose up -d
+npm install
+npm run db:migrate
+npm run db:seed    # optional sample data; prints the links to open
+npm run dev
+```
+
+## Check it
+
+```bash
+npm run type-check
+npm run lint
+TEST_DATABASE_URL=postgres://khatma:khatma@localhost:5433/khatma_test npm test
+```
+
+The database tests are skipped without `TEST_DATABASE_URL`. They empty the database they are given, so it must be a separate one with "test" in its name. To create it:
+
+```bash
+docker compose exec postgres createdb -U khatma khatma_test
+DATABASE_URL=postgres://khatma:khatma@localhost:5433/khatma_test node scripts/migrate.mjs
+```
+
+## Deploy it
+
+Build the `Dockerfile` and give it a Postgres database. It migrates the database on start and listens on port 3000. `/api/health` is the health check. Set these variables (`.env.example` explains each one):
+
+| Variable | |
+|---|---|
+| `DATABASE_URL` | required |
+| `APP_URL` | required, for example `https://khatma.example` |
+| `TRUSTED_PROXY_HOPS` | `1` behind Coolify or another single proxy, `2` with Cloudflare in front. A wrong value lets visitors dodge rate limits or share one |
+| `DB_POOL_MAX` | optional, 10 by default: database connections per running copy |
+| `CONTACT_EMAIL` | recommended; without it the contact and report links are hidden |
+| `ALERT_WEBHOOK_URL` | recommended; a Slack or Discord webhook that is told when something breaks |
+| `QF_CLIENT_ID`, `QF_CLIENT_SECRET` | optional; without them the Listen button is hidden |
+
+Follow [docs/launch.md](docs/launch.md) for backups, monitoring and the checks to do before opening the site to people.
+
+## Look after it
+
+```bash
+npm run stats                    # khatmas, readers and parts read; nobody is tracked
+npm run remove -- <link>         # shows what a reported page holds
+npm run remove -- <link> --yes   # erases it for good
+```
+
+On the server, run `node scripts/stats.mjs` or `node scripts/remove.mjs` inside the container.
+
+## How it works
+
+- **Next.js** (App Router, server actions), **Tailwind**, **next-intl** and **Postgres** with plain SQL. No other services.
+- **Claims** lock their rows in `lib/server/khatma.service.ts`, so two people can never hold the same part. A claim that runs out counts as open in every query, so there is no background job.
+- **Identity** is a random secret in an HTTP-only cookie: one per reader, one per khatma for its organizer. The database holds only SHA-256 hashes. The organizer can copy a private link to manage the khatma from another device.
+- **Names** can be taken off: readers remove their own, and the organizer can correct the name of the deceased, remove a reader's name, or delete the khatma. Only whoever made the first khatma for a person can change that person's name, because anyone with the link can start the next one.
+- **Many visitors:** an open khatma page asks a tiny `/api/khatma/…/version` address every 30 seconds and reloads only when something changed. Rate limits are per network address and set high enough for a mosque or a mobile carrier behind one address. To grow, run more copies of the container; they share nothing but Postgres.
+- **Search engines** get `/sitemap.xml`, `/robots.txt` and a share picture per language (`public/images/share-*.jpg`). Public pages are listed in `lib/server/seo.ts`.
+- **Links** carry a random 12-character id, because anyone with the link can see readers' names. Those pages ask search engines not to index them.
+- **Photos** of the deceased are not offered for now. `lib/server/photo.ts` (tested, unused) re-encodes an upload and strips its hidden data, and `memorials.photo` is there for the day they are.
+- **Start page** drafts are kept in `design/home`. The app uses number 9.
+- **Design:** [PRODUCT.md](PRODUCT.md) says who the app is for and what must stay true. [DESIGN.md](DESIGN.md) holds the colours, type and rules for new screens.
+
+## Sources and licences
+
+- **Quran text and page boundaries:** [Tanzil Project](https://tanzil.net), Uthmani text 1.1, [CC BY 3.0](https://tanzil.net/docs/text_license). The files in `data/quran` must stay exactly as published, and a test checks their hashes. Keep the credit and link in the app.
+- **Recitation:** streamed from the [Quran Foundation](https://api-docs.quran.foundation) API under its [developer terms](https://api-docs.quran.foundation/legal/developer-terms/). Recordings are never copied or stored. Every deployment needs its own API account.
+- **Fonts:** Amiri, Amiri Quran, Reem Kufi and IBM Plex Sans Arabic, SIL Open Font License.
+
+The code is under the [MIT licence](LICENSE). The Quran text, recordings and fonts keep their own licences above. See [CONTRIBUTING.md](CONTRIBUTING.md) to help and [SECURITY.md](SECURITY.md) to report a security problem.

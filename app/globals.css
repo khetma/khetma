@@ -1,0 +1,244 @@
+@import 'tailwindcss';
+
+/* Light when the visitor chose it, or when they have not chosen and their device is light. */
+@custom-variant light {
+  &:where([data-theme='light'], [data-theme='light'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: light) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
+
+/* A small text link with a finger-sized area around it. */
+@utility tap {
+  position: relative;
+  &::after { content: ''; position: absolute; inset: -12px -6px; }
+}
+
+/* Page margin on wide screens; very wide ones keep the content within 1560px. */
+@utility shell {
+  padding-inline: max(clamp(18px, 4.5vw, 64px), calc((100vw - 1560px) / 2));
+}
+
+/* The same in both themes: the green panels, the lamp light on them, and the Quran page. */
+:root {
+  --green: #1f4a38;
+  --green-deep: #10291e;
+  --on-green: #f3f8f5;
+  --on-green-soft: #dce5da;
+  --lamp: #f3dda8;
+  --lamp-fill: #f0ddb0;
+  --on-lamp: #0b1410;
+  --ink: #14201a;
+  --ink-muted: #59635b;
+  --ink-gold: #7c5c1c;
+  --paper-line: #a98544;
+  --paper-mark: #e9d9ac;
+}
+
+/* Colours from the design canvas. Light swaps the values only. */
+:root {
+  --bg: #070d0a;
+  --veil: 7 13 10;
+  --fg: #f4eedf;
+  --soft: #dad8ca;
+  --muted: #aeb5aa;
+  --gold: #d8bc82;
+  --fill: #f0ddb0;
+  --on-fill: #0b1410;
+  --line: rgb(216 188 130 / 0.42);
+  --line-strong: rgb(216 188 130 / 0.6);
+  --tile: rgb(216 188 130 / 0.09);
+  --reading: #5f8c73;
+  --track: #39443d;
+  --card: #0c1511;
+  --photo: #1b2a22;
+  --idle: #6f7a71;
+  --disabled: #7c867e;
+  --paper: #f7f1e2;
+  --lit-1: #c99f56;
+  --lit-2: #f3dda8;
+  --lit-3: #ddb975;
+  --on-lit: #1a1508;
+  --on-lit-soft: #3a2e12;
+  --danger-line: #c98a74;
+  --danger: #edb49f;
+  --qr: #f4eedf;
+  --img-home: url('/images/home-dark.webp');
+  --img-arch: url('/images/arch-dark.webp');
+  --img-dawn: url('/images/dawn-dark.webp');
+  --img-wide: url('/images/wide-dark.webp');
+  color-scheme: dark;
+}
+
+:root {
+  @variant light {
+    --bg: #eef4f0;
+    --veil: 238 244 240;
+    --fg: #1b2821;
+    --soft: #37443b;
+    --muted: #59635b;
+    --gold: #7c5c1c;
+    --fill: #1f4a38;
+    --on-fill: #f3f8f5;
+    --line: #c3cec7;
+    --line-strong: rgb(31 74 56 / 0.6);
+    --tile: rgb(31 74 56 / 0.07);
+    --reading: #8db19c;
+    --track: #cad5ce;
+    --card: #f9fcfa;
+    --photo: #dae4dd;
+    --idle: #878f86;
+    --disabled: #6d756d;
+    --paper: #fcfefd;
+    --lit-1: #1f4a38;
+    --lit-2: #1f4a38;
+    --lit-3: #1f4a38;
+    --on-lit: #f3f8f5;
+    --on-lit-soft: #dce5da;
+    --danger-line: #a4513a;
+    --danger: #8e3f2a;
+    --qr: #ffffff;
+    --img-home: url('/images/home-light.webp');
+    --img-arch: url('/images/arch-light.webp');
+    --img-dawn: url('/images/dawn-light.webp');
+    --img-wide: url('/images/wide-light.webp');
+    color-scheme: light;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-soft: var(--soft);
+  --color-muted: var(--muted);
+  --color-gold: var(--gold);
+  --color-fill: var(--fill);
+  --color-on-fill: var(--on-fill);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-tile: var(--tile);
+  --color-reading: var(--reading);
+  --color-track: var(--track);
+  --color-card: var(--card);
+  --color-photo: var(--photo);
+  --color-idle: var(--idle);
+  --color-disabled: var(--disabled);
+  --color-paper: var(--paper);
+  --color-lamp: var(--lamp);
+  --color-ink: var(--ink);
+  --color-ink-gold: var(--ink-gold);
+  --color-paper-line: var(--paper-line);
+  --color-paper-mark: var(--paper-mark);
+  --color-on-lit: var(--on-lit);
+  --color-on-lit-soft: var(--on-lit-soft);
+  --color-danger-line: var(--danger-line);
+  --color-danger: var(--danger);
+  --color-qr: var(--qr);
+  --font-sans: var(--font-plex), Tahoma, sans-serif;
+  --font-display: var(--font-amiri), 'Noto Naskh Arabic', serif;
+  --font-logo: var(--font-reem-kufi), var(--font-amiri), serif;
+  --font-quran: var(--font-amiri-quran), var(--font-amiri), serif;
+}
+
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    accent-color: var(--gold);
+    caret-color: var(--gold);
+    scrollbar-color: var(--line-strong) transparent;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* The page behind an open sheet stays put, and doesn't jump when its scrollbar goes. */
+  html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
+  p { text-wrap: pretty; }
+  ::selection { background: var(--gold); color: var(--bg); }
+  button, [role='button'], label[for] { cursor: pointer; }
+  button:disabled { cursor: default; }
+  input::placeholder { color: var(--muted); opacity: 1; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+}
+
+/* Picture at the top of a page, fading into the background. */
+.hero {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: var(--hero);
+  pointer-events: none;
+}
+@media (width >= 64rem) {
+  .hero { height: var(--hero-wide); }
+}
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 -1px;
+}
+.hero-picture { position: absolute; inset: 0; background-size: cover; }
+.veil-arch::after {
+  background: linear-gradient(to bottom, rgb(var(--veil) / 0.62) 0%, rgb(var(--veil) / 0) 26%, rgb(var(--veil) / 0.12) 50%, rgb(var(--veil) / 0.86) 82%, var(--bg) 100%);
+}
+.veil-dawn::after {
+  background: linear-gradient(to bottom, rgb(var(--veil) / 0.25) 0%, rgb(var(--veil) / 0) 30%, rgb(var(--veil) / 0) 56%, rgb(var(--veil) / 0.85) 84%, var(--bg) 100%);
+}
+
+/* Bottom sheet on phones: a native modal dialog, so focus is trapped and Escape closes it. */
+.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 480px;
+  max-height: 100dvh;
+  overflow-y: auto;
+  border: 0;
+  border-top: 1px solid var(--gold);
+  background: var(--card);
+  color: var(--fg);
+  padding: 26px 24px max(20px, env(safe-area-inset-bottom));
+}
+.sheet::backdrop { background: rgb(var(--veil) / 0.62); }
+/* With room to spare it is an ordinary centred dialog. */
+@media (width >= 48rem) {
+  .sheet {
+    inset: 0;
+    margin: auto;
+    height: fit-content;
+    max-height: calc(100dvh - 48px);
+    max-width: 520px;
+    border: 1px solid var(--line-strong);
+    padding: 40px 44px 28px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet[open] { animation: sheet-in 220ms ease-out; }
+  @keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } }
+}
+
+/* Shown only when the next page takes longer than a moment. */
+.pending-bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 50;
+  height: 3px;
+  background: var(--gold);
+  opacity: 0;
+  animation: pending-in 200ms 150ms forwards;
+}
+@keyframes pending-in { to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .pending-bar { transform-origin: left; animation: pending-in 200ms 150ms forwards, pending-grow 6s 150ms cubic-bezier(0.1, 0.8, 0.3, 1) both; }
+  [dir='rtl'] .pending-bar { transform-origin: right; }
+  @keyframes pending-grow { from { transform: scaleX(0.05); } to { transform: scaleX(0.92); } }
+}
+
+@media print {
+  .no-print { display: none !important; }
+}

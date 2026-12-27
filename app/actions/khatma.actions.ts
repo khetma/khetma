@@ -1,0 +1,138 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
+import { partRange } from '@/lib/quran/parts'
+import { partCount } from '@/lib/quran/splits'
+import { claimSchema, createSchema, detailsSchema, partSchema, readerNameSchema, slugSchema } from '@/lib/schemas'
+import * as khatmas from '@/lib/server/khatma.service'
+import { withinLimit } from '@/lib/server/rate-limit'
+import { ensureReader, organizerKey, readerSecret, rememberOrganizer } from '@/lib/server/session'
+import { isSecret } from '@/lib/server/tokens'
+
+/**
+ * Every action is a public endpoint: each one validates its input, is rate limited, and proves
+ * the caller's right with a secret cookie inside the SQL that makes the change.
+ */
+type Failure = { ok: false; error: 'invalid' | 'rate_limited' | 'not_allowed' }
+
+export async function createKhatmaAction(form: FormData): Promise<{ ok: true; slug: string } | Failure> {
+  const parsed = createSchema.safeParse(form instanceof FormData ? Object.fromEntries(form) : null)
+  if (!parsed.success) return { ok: false, error: 'invalid' }
+  if (!(await withinLimit('create'))) return { ok: false, error: 'rate_limited' }
+  const { slug, organizerKey: key } = await khatmas.createKhatma(parsed.data)
+  await rememberOrganizer(slug, key)
+  return { ok: true, slug }
+}
+
+export async function startAnotherAction(memorialSlug: string): Promise<{ ok: true; slug: string } | Failure> {
+  const slug = slugSchema.safeParse(memorialSlug)
+  if (!slug.success) return { ok: false, error: 'invalid' }
+  if (!(await withinLimit('create'))) return { ok: false, error: 'rate_limited' }
+  const created = await khatmas.startAnother(slug.data)
+  if (!created) return { ok: false, error: 'not_allowed' }
+  await rememberOrganizer(created.slug, created.organizerKey)
+  return { ok: true, slug: created.slug }
+}
+
+export async function claimAction(input: {
+  slug: string
+  parts: number[]
+  name: string
+}): Promise<khatmas.ClaimResult | Failure> {
+  const parsed = claimSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: 'invalid' }
+  if (!(await withinLimit('claim'))) return { ok: false, error: 'rate_limited' }
+  const { slug, parts, name } = parsed.data
+  return khatmas.claimParts(slug, parts, name, await ensureReader(name))
+}
+
+const target = z.object({ slug: slugSchema, n: partSchema })
+
+async function authorize(slug: string, n: number, as: 'reader' | 'organizer') {
+  const parsed = target.safeParse({ slug, n })
+  if (!parsed.success || !(await withinLimit('update'))) return null
+  const secret = as === 'reader' ? await readerSecret() : await organizerKey(parsed.data.slug)
+  return secret ? { ...parsed.data, secret } : null
+}
+
+export async function finishAction(slug: string, n: number) {
+  const auth = await authorize(slug, n, 'reader')
+  return auth ? khatmas.finishPart(auth.slug, auth.n, auth.secret) : null
+}
+
+export async function savePageAction(slug: string, n: number, offset: number): Promise<boolean> {
+  const auth = await authorize(slug, n, 'reader')
+  if (!auth) return false
+  const khatma = await khatmas.getSplit(auth.slug)
+  if (!khatma || auth.n > partCount(khatma.split, khatma.pagesPerPart)) return false
+  const { pages } = partRange(khatma.split, khatma.pagesPerPart, auth.n)
+  if (!Number.isInteger(offset) || offset < 0 || offset >= pages) return false
+  return khatmas.savePage(auth.slug, auth.n, auth.secret, offset)
+}
+
+export async function changeClaimAction(
+  slug: string,
+  n: number,
+  change: 'extend' | 'release',
+  as: 'reader' | 'organizer',
+): Promise<boolean> {
+  if (as !== 'reader' && as !== 'organizer') return false
+  const auth = await authorize(slug, n, as)
+  if (!auth) return false
+  const actor = as === 'reader' ? { reader: auth.secret } : { organizer: auth.secret }
+  const changed =
+    change === 'extend'
+      ? await khatmas.extendPart(auth.slug, auth.n, actor)
+      : change === 'release'
+        ? await khatmas.releasePart(auth.slug, auth.n, actor)
+        : false
+  revalidatePath('/[locale]/k/[slug]', 'layout')
+  return changed
+}
+
+export async function closeAction(slug: string): Promise<boolean> {
+  const auth = await authorize(slug, 1, 'organizer')
+  if (!auth) return false
+  const closed = await khatmas.closeKhatma(auth.slug, auth.secret)
+  revalidatePath('/[locale]/k/[slug]', 'layout')
+  return closed
+}
+
+export async function updateDetailsAction(slug: string, details: { name: string; gender: 'm' | 'f'; dua: string }): Promise<boolean> {
+  const parsed = detailsSchema.safeParse(details)
+  if (!parsed.success) return false
+  const auth = await authorize(slug, 1, 'organizer')
+  if (!auth) return false
+  const saved = await khatmas.updateDetails(auth.slug, auth.secret, parsed.data)
+  revalidatePath('/[locale]/k/[slug]', 'layout')
+  return saved
+}
+
+/** Nothing is revalidated: the page this is called from no longer exists, and the caller leaves it. */
+export async function deleteKhatmaAction(slug: string): Promise<boolean> {
+  const auth = await authorize(slug, 1, 'organizer')
+  return auth ? khatmas.deleteKhatma(auth.slug, auth.secret) : false
+}
+
+/** Without a name: the reader's own. With one: the organizer removes it from the whole khatma. */
+export async function removeNameAction(slug: string, name?: string): Promise<boolean> {
+  const parsed = readerNameSchema.optional().safeParse(name)
+  if (!parsed.success) return false
+  const auth = await authorize(slug, 1, parsed.data === undefined ? 'reader' : 'organizer')
+  if (!auth) return false
+  const removed = await (parsed.data === undefined
+    ? khatmas.removeOwnName(auth.slug, auth.secret)
+    : khatmas.removeName(auth.slug, auth.secret, parsed.data))
+  revalidatePath('/[locale]/k/[slug]', 'layout')
+  return removed
+}
+
+/** Trades the key in a private organizer link for the cookie. */
+export async function unlockAction(slug: string, key: string): Promise<boolean> {
+  const parsed = slugSchema.safeParse(slug)
+  if (!parsed.success || !isSecret(key) || !(await withinLimit('unlock'))) return false
+  if (!(await khatmas.isOrganizerKey(parsed.data, key))) return false
+  await rememberOrganizer(parsed.data, key)
+  return true
+}

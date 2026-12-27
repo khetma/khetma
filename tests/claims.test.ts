@@ -1,0 +1,230 @@
+// Runs against a real, separate Postgres database: TEST_DATABASE_URL. Its tables are emptied first.
+import pg from 'pg'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type * as Service from '@/lib/server/khatma.service'
+import { newSecret } from '@/lib/server/tokens'
+
+const url = process.env.TEST_DATABASE_URL
+
+describe.skipIf(!url)('claims', () => {
+  let service: typeof Service
+  let db: pg.Client
+
+  beforeAll(async () => {
+    if (!/test/.test(new URL(url!).pathname)) throw new Error('TEST_DATABASE_URL must name a test database')
+    process.env.DATABASE_URL = url
+    db = new pg.Client({ connectionString: url })
+    await db.connect()
+    await db.query('TRUNCATE memorials, rate_limits CASCADE')
+    service = await import('@/lib/server/khatma.service')
+  })
+  afterAll(() => db.end())
+
+  const create = (extra: Partial<Parameters<typeof Service.createKhatma>[0]> = {}) =>
+    service.createKhatma(
+      { name: 'محمود', gender: 'm', dua: '', split: 'juz', pagesPerPart: 1, holdMinutes: 2880, targetDate: null, ...extra },
+    )
+  const expire = (slug: string) =>
+    db.query(`UPDATE parts SET expires_at = now() - interval '1 minute' FROM khatmas k
+              WHERE k.id = khatma_id AND k.slug = $1 AND parts.status = 'claimed'`, [slug])
+  const part = async (slug: string, n: number, reader?: string) => (await service.getKhatma(slug, { reader }))!.parts[n - 1]!
+
+  it('gives a part to exactly one of many people asking at once', async () => {
+    const { slug } = await create()
+    const results = await Promise.all(Array.from({ length: 20 }, (_, i) => service.claimParts(slug, [5], `قارئ ${i}`, newSecret())))
+    expect(results.filter((r) => r.ok)).toHaveLength(1)
+    const winner = (await part(slug, 5)).reader
+    for (const result of results) if (!result.ok) expect(result).toEqual({ ok: false, reason: 'taken', taken: [{ n: 5, reader: winner }] })
+  })
+
+  it('claims several parts together or none, without deadlocks', async () => {
+    const { slug } = await create()
+    const results = await Promise.all([
+      service.claimParts(slug, [1, 2, 3], 'أحمد', newSecret()),
+      service.claimParts(slug, [3, 2, 1], 'منى', newSecret()),
+      service.claimParts(slug, [3, 4], 'عمر', newSecret()),
+    ])
+    const { counts, parts } = (await service.getKhatma(slug))!
+    expect(counts.reading).toBe(results[2]!.ok ? 2 : 3)
+    expect(new Set(parts.filter((p) => p.status === 'claimed').map((p) => p.reader)).size).toBe(1)
+  })
+
+  it('opens a part again when its time runs out, and lets a late reader finish until someone takes it', async () => {
+    const { slug } = await create()
+    const [late, next] = [newSecret(), newSecret()]
+    await service.claimParts(slug, [1, 2], 'أحمد', late)
+    await expire(slug)
+    expect(await part(slug, 1, late)).toMatchObject({ status: 'open', reader: null, minutesLeft: null })
+    expect(await service.finishPart(slug, 1, late)).toBe('finished')
+    expect((await service.claimParts(slug, [2], 'منى', next)).ok).toBe(true)
+    expect(await service.finishPart(slug, 2, late)).toBeNull()
+    expect(await part(slug, 2)).toMatchObject({ status: 'claimed', reader: 'منى' })
+  })
+
+  it('lets only the holder or the organizer touch a claim', async () => {
+    const { slug, organizerKey } = await create()
+    const other = await create()
+    const reader = newSecret()
+    await service.claimParts(slug, [7], 'أحمد', reader)
+    for (const actor of [{ reader: newSecret() }, { organizer: newSecret() }, { organizer: other.organizerKey }, { organizer: reader }]) {
+      expect(await service.releasePart(slug, 7, actor)).toBe(false)
+      expect(await service.extendPart(slug, 7, actor)).toBe(false)
+    }
+    expect(await service.finishPart(slug, 7, newSecret())).toBeNull()
+    expect(await service.savePage(slug, 7, newSecret(), 3)).toBe(false)
+    expect(await part(slug, 7, reader)).toMatchObject({ status: 'claimed', mine: true, pageOffset: 0 })
+    expect((await part(slug, 7)).mine).toBe(false)
+    expect(await service.releasePart(slug, 7, { organizer: organizerKey })).toBe(true)
+    expect((await part(slug, 7)).status).toBe('open')
+  })
+
+  it('lets a reader extend once and the organizer again', async () => {
+    const { slug, organizerKey } = await create()
+    const reader = newSecret()
+    await service.claimParts(slug, [1], 'أحمد', reader)
+    expect(await service.extendPart(slug, 1, { reader })).toBe(true)
+    expect(await service.extendPart(slug, 1, { reader })).toBe(false)
+    expect(await service.extendPart(slug, 1, { organizer: organizerKey })).toBe(true)
+    expect((await part(slug, 1)).minutesLeft).toBe(3 * 2880)
+  })
+
+  it('limits how many parts one person holds', async () => {
+    const { slug } = await create()
+    const reader = newSecret()
+    expect((await service.claimParts(slug, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 'أحمد', reader)).ok).toBe(true)
+    expect(await service.claimParts(slug, [11], 'أحمد', reader)).toEqual({ ok: false, reason: 'too_many' })
+    expect(await service.claimParts(slug, [31], 'أحمد', newSecret())).toEqual({ ok: false, reason: 'not_found' })
+  })
+
+  it('completes once when the last two readers finish together', async () => {
+    const { slug } = await create({ split: 'custom', pagesPerPart: 40 })
+    const total = (await service.getKhatma(slug))!.counts.total
+    const readers = Array.from({ length: total }, newSecret)
+    await Promise.all(readers.map((reader, i) => service.claimParts(slug, [i + 1], `قارئ ${i}`, reader)))
+    const results = await Promise.all(readers.map((reader, i) => service.finishPart(slug, i + 1, reader)))
+    expect(results.filter((r) => r === 'completed')).toHaveLength(1)
+    expect(results.filter((r) => r === 'finished')).toHaveLength(total - 1)
+    const khatma = (await service.getKhatma(slug))!
+    expect(khatma.status).toBe('completed')
+    const memorial = (await service.getMemorial(khatma.memorialSlug))!
+    expect(memorial).toMatchObject({ activeSlug: null, completed: [{ slug, readers: total }] })
+
+    // Two relatives press "start another" at the same moment.
+    const started = await Promise.all([service.startAnother(memorial.slug), service.startAnother(memorial.slug)])
+    expect(started.filter(Boolean)).toHaveLength(1)
+    expect((await service.getKhatma(started.find(Boolean)!.slug))!.counts.total).toBe(total)
+  })
+
+  it('changes the fingerprint when a part changes hands, and only then', async () => {
+    const { slug } = await create()
+    const version = async () => {
+      // Skips the few seconds the answer is remembered for.
+      vi.setSystemTime(Date.now() + 10_000)
+      return service.boardVersion(slug)
+    }
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const reader = newSecret()
+      const seen = [await version()]
+      expect(await version()).toBe(seen[0])
+      await service.claimParts(slug, [4], 'أحمد', reader)
+      seen.push(await version())
+      await service.savePage(slug, 4, reader, 3)
+      expect(await version()).toBe(seen[1])
+      await service.extendPart(slug, 4, { reader })
+      seen.push(await version())
+      await service.finishPart(slug, 4, reader)
+      seen.push(await version())
+      expect(new Set(seen).size).toBe(4)
+      expect(await service.boardVersion('222222222222')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('splits a long list of finished khatmas into pages', async () => {
+    const { slug } = await create()
+    const { memorialSlug } = (await service.getKhatma(slug))!
+    await db.query(
+      `INSERT INTO khatmas (memorial_id, slug, split, hold_minutes, organizer_key_hash, status, ended_at, readers)
+       SELECT m.id, 'old' || i, 'juz', 2880, '', 'completed', now() - make_interval(days => 200 - i), i
+       FROM memorials m, generate_series(1, 130) i WHERE m.slug = $1`,
+      [memorialSlug],
+    )
+    const page = async (n: number) => (await service.getMemorial(memorialSlug, n))!
+    expect(await page(1)).toMatchObject({ total: 130, pages: 3, page: 1, first: 71, activeSlug: slug })
+    expect((await page(1)).completed.at(-1)).toMatchObject({ slug: 'old130', readers: 130 })
+    expect(await page(3)).toMatchObject({ page: 3, first: 1 })
+    expect((await page(3)).completed.map((k) => k.slug)).toEqual(Array.from({ length: 10 }, (_, i) => `old${i + 1}`))
+    expect((await page(99)).page).toBe(3)
+  })
+
+  it('stops everything once the organizer closes it', async () => {
+    const { slug, organizerKey } = await create()
+    const reader = newSecret()
+    await service.claimParts(slug, [1], 'أحمد', reader)
+    expect(await service.closeKhatma(slug, newSecret())).toBe(false)
+    expect(await service.closeKhatma(slug, organizerKey)).toBe(true)
+    expect(await service.claimParts(slug, [2], 'منى', newSecret())).toEqual({ ok: false, reason: 'ended' })
+    expect(await service.finishPart(slug, 1, reader)).toBeNull()
+  })
+
+  it('lets only the first organizer correct the name, everywhere it shows', async () => {
+    const first = await create({ split: 'custom', pagesPerPart: 40 })
+    const details = { name: 'محمود حسن', gender: 'm' as const, dua: 'اللهم اغفر له' }
+    expect(await service.updateDetails(first.slug, newSecret(), details)).toBe(false)
+    expect(await service.updateDetails(first.slug, first.organizerKey, details)).toBe(true)
+    const khatma = (await service.getKhatma(first.slug, { organizer: first.organizerKey }))!
+    expect(khatma).toMatchObject({ ...details, canEdit: true })
+
+    // Anyone with the link can start the next khatma. That must not let them rename the deceased.
+    await service.closeKhatma(first.slug, first.organizerKey)
+    const second = (await service.startAnother(khatma.memorialSlug))!
+    expect(await service.getKhatma(second.slug, { organizer: second.organizerKey })).toMatchObject({ isOrganizer: true, canEdit: false })
+    expect(await service.updateDetails(second.slug, second.organizerKey, { ...details, name: 'x' })).toBe(false)
+    expect((await service.getMemorial(khatma.memorialSlug))!.name).toBe('محمود حسن')
+  })
+
+  it('deletes a khatma, and the memorial only with its last one', async () => {
+    const first = await create()
+    const { memorialSlug } = (await service.getKhatma(first.slug))!
+    await service.claimParts(first.slug, [1], 'أحمد', newSecret())
+    await service.closeKhatma(first.slug, first.organizerKey)
+    const second = (await service.startAnother(memorialSlug))!
+    expect(await service.deleteKhatma(first.slug, second.organizerKey)).toBe(false)
+    expect(await service.deleteKhatma(first.slug, first.organizerKey)).toBe(true)
+    expect(await service.getKhatma(first.slug)).toBeNull()
+    expect(await service.getMemorial(memorialSlug)).toMatchObject({ activeSlug: second.slug })
+    expect(await service.deleteKhatma(second.slug, second.organizerKey)).toBe(true)
+    expect(await service.getMemorial(memorialSlug)).toBeNull()
+  })
+
+  it('removes a name and keeps what was read', async () => {
+    const { slug, organizerKey } = await create()
+    const [ahmad, mona] = [newSecret(), newSecret()]
+    await service.claimParts(slug, [1, 2], 'أحمد', ahmad)
+    await service.claimParts(slug, [3], 'منى', mona)
+    await service.finishPart(slug, 1, ahmad)
+    expect(await service.removeOwnName(slug, newSecret())).toBe(false)
+    expect(await service.removeOwnName(slug, ahmad)).toBe(true)
+    expect(await part(slug, 1, ahmad)).toMatchObject({ status: 'done', reader: null, mine: true })
+    expect(await part(slug, 3)).toMatchObject({ reader: 'منى' })
+    // The part they were still reading is theirs to finish.
+    expect(await service.finishPart(slug, 2, ahmad)).toBe('finished')
+    expect(await service.removeName(slug, mona, 'منى')).toBe(false)
+    expect(await service.removeName(slug, organizerKey, 'منى')).toBe(true)
+    const { rows } = await db.query('SELECT count(reader_name)::int AS names FROM parts p JOIN khatmas k ON k.id = p.khatma_id WHERE k.slug = $1', [slug])
+    expect(rows[0].names).toBe(0)
+  })
+
+  it('stores no secret in the database', async () => {
+    const { slug, organizerKey } = await create()
+    const reader = newSecret()
+    await service.claimParts(slug, [1], 'أحمد', reader)
+    const { rows } = await db.query('SELECT k::text || p::text AS row FROM khatmas k JOIN parts p ON p.khatma_id = k.id WHERE k.slug = $1', [slug])
+    for (const { row } of rows) {
+      expect(row).not.toContain(reader)
+      expect(row).not.toContain(organizerKey)
+    }
+  })
+})
