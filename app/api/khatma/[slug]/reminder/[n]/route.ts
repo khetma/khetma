@@ -15,8 +15,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const n = partSchema.safeParse(asked.n)
   const lang = new URL(request.url).searchParams.get('lang') ?? ''
   const locale = isLocale(lang) ? lang : routing.defaultLocale
-  const reader = await readerSecret()
-  if (!slug.success || !n.success || !reader) return new Response(null, { status: 404 })
+  if (!slug.success || !n.success) return new Response(null, { status: 404 })
+  const reader = await readerSecret(slug.data)
+  if (!reader) return new Response(null, { status: 404 })
   if (!(await withinLimit('update'))) return new Response(null, { status: 429 })
   const khatma = await getKhatma(slug.data, { reader })
   const part = khatma?.parts[n.data - 1]

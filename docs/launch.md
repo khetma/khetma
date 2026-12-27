@@ -43,6 +43,7 @@ Create a "Backend/server" app at [dev-console.quran.foundation](https://dev-cons
 
 - [ ] One whole khatma with 5 to 10 relatives, at least one of them older, on iPhone and Android.
 - [ ] Open the link from inside WhatsApp, claim a part, close WhatsApp, come back: the claim is still yours.
+- [ ] In WhatsApp's browser, press "Continue on another device" at the bottom of the khatma, copy the link and open it in Safari or Chrome: your claim and page are there.
 - [ ] Add the calendar reminder on an iPhone and on an Android phone.
 - [ ] Correct the name, remove a reader's name, delete a test khatma.
 - [ ] Press "Report this page" and check that the email reaches you.

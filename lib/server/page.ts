@@ -16,7 +16,7 @@ export const loadKhatma = cache(async (slug: string): Promise<KhatmaView & { ver
   // Read before the khatma: a change in between then costs one extra reload instead of being missed.
   const version = await boardVersion(slug)
   if (!version) notFound()
-  const khatma = await getKhatma(slug, { reader: await readerSecret(), organizer: await organizerKey(slug) })
+  const khatma = await getKhatma(slug, { reader: await readerSecret(slug), organizer: await organizerKey(slug) })
   if (!khatma) notFound()
   return { ...khatma, version }
 })

@@ -7,7 +7,7 @@ import { partCount } from '@/lib/quran/splits'
 import { claimSchema, createSchema, detailsSchema, partSchema, readerNameSchema, slugSchema } from '@/lib/schemas'
 import * as khatmas from '@/lib/server/khatma.service'
 import { withinLimit } from '@/lib/server/rate-limit'
-import { ensureReader, organizerKey, readerSecret, rememberOrganizer } from '@/lib/server/session'
+import { ensureReader, organizerKey, readerSecret, rememberOrganizer, rememberReader } from '@/lib/server/session'
 import { isSecret } from '@/lib/server/tokens'
 
 /**
@@ -44,7 +44,7 @@ export async function claimAction(input: {
   if (!parsed.success) return { ok: false, error: 'invalid' }
   if (!(await withinLimit('claim'))) return { ok: false, error: 'rate_limited' }
   const { slug, parts, name } = parsed.data
-  return khatmas.claimParts(slug, parts, name, await ensureReader(name))
+  return khatmas.claimParts(slug, parts, name, await ensureReader(slug, name))
 }
 
 const target = z.object({ slug: slugSchema, n: partSchema })
@@ -52,7 +52,7 @@ const target = z.object({ slug: slugSchema, n: partSchema })
 async function authorize(slug: string, n: number, as: 'reader' | 'organizer') {
   const parsed = target.safeParse({ slug, n })
   if (!parsed.success || !(await withinLimit('update'))) return null
-  const secret = as === 'reader' ? await readerSecret() : await organizerKey(parsed.data.slug)
+  const secret = as === 'reader' ? await readerSecret(parsed.data.slug) : await organizerKey(parsed.data.slug)
   return secret ? { ...parsed.data, secret } : null
 }
 
@@ -134,5 +134,34 @@ export async function unlockAction(slug: string, key: string): Promise<boolean> 
   if (!parsed.success || !isSecret(key) || !(await withinLimit('unlock'))) return false
   if (!(await khatmas.isOrganizerKey(parsed.data, key))) return false
   await rememberOrganizer(parsed.data, key)
+  return true
+}
+
+async function broughtKey(slug: string, key: string) {
+  const parsed = slugSchema.safeParse(slug)
+  if (!parsed.success || !isSecret(key) || !(await withinLimit('unlock'))) return null
+  const mine = (await khatmas.getKhatma(parsed.data, { reader: key }))?.parts.filter((part) => part.mine) ?? []
+  if (!mine.length) return null
+  return {
+    slug: parsed.data,
+    name: mine.find((part) => part.reader)?.reader ?? null,
+    parts: mine.filter((part) => part.status === 'claimed').map((part) => part.n),
+  }
+}
+
+/** Whose claims a link from another browser holds, to ask before taking them over. */
+export async function peekReaderAction(slug: string, key: string): Promise<{ name: string | null; parts: number[] } | null> {
+  const found = await broughtKey(slug, key)
+  return found && { name: found.name, parts: found.parts }
+}
+
+/** Trades the key in a reader's own link for a cookie. What this browser already claimed here comes along. */
+export async function resumeAction(slug: string, key: string): Promise<boolean> {
+  const found = await broughtKey(slug, key)
+  if (!found) return false
+  const before = await readerSecret(found.slug)
+  if (before && before !== key) await khatmas.moveClaims(found.slug, before, key)
+  await rememberReader(found.slug, key, found.name)
+  revalidatePath('/[locale]/k/[slug]', 'layout')
   return true
 }

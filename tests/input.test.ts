@@ -9,7 +9,7 @@ import { settingsProblems } from '@/lib/server/check-env'
 import { memo } from '@/lib/server/memo'
 import { clientAddress } from '@/lib/server/rate-limit'
 import { sharedPage, sitemapEntries } from '@/lib/server/seo'
-import { newSlug } from '@/lib/server/tokens'
+import { hashSecret, isSecret, khatmaSecret, newSecret, newSlug } from '@/lib/server/tokens'
 
 describe('text people type', () => {
   it('drops invisible and direction characters but keeps the joiners Arabic script needs', () => {
@@ -27,6 +27,15 @@ describe('text people type', () => {
     for (const bad of [{ holdMinutes: '5' }, { split: 'all' }, { pagesPerPart: '0' }, { targetDate: '2026-13-40' }, { name: ' ' }]) {
       expect(createSchema.safeParse({ ...good, ...bad }).success).toBe(false)
     }
+  })
+})
+
+describe('reader keys', () => {
+  it('are different in every khatma, always the same in one, and give the browser secret away in none', () => {
+    const [browser, a, b] = [newSecret(), newSlug(), newSlug()]
+    expect(khatmaSecret(browser, a)).toBe(khatmaSecret(browser, a))
+    expect(isSecret(khatmaSecret(browser, a))).toBe(true)
+    expect(new Set([browser, khatmaSecret(browser, a), khatmaSecret(browser, b), khatmaSecret(newSecret(), a), hashSecret(browser).toString('base64url')]).size).toBe(5)
   })
 })
 

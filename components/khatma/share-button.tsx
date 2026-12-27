@@ -5,12 +5,13 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 
 /** The phone's own share menu, or the clipboard where there is none. */
-export function ShareButton({ url, title }: { url: string; title: string }) {
+export function ShareButton({ url, title, className }: { url: string; title: string; className?: string }) {
   const t = useTranslations()
   const [copied, setCopied] = useState(false)
   return (
     <Button
       variant="outline"
+      className={className}
       onClick={async () => {
         try {
           if (navigator.share) return await navigator.share({ url, title })

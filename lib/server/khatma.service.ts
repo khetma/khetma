@@ -362,6 +362,13 @@ export async function removeOwnName(slug: string, reader: string) {
   return rows.length > 0
 }
 
+/** Gives everything one reader key holds in a khatma to another, when both belong to the same person. */
+export const moveClaims = (slug: string, from: string, to: string) =>
+  query(
+    `UPDATE parts p SET reader_hash = $3 FROM khatmas k WHERE k.id = p.khatma_id AND k.slug = $1 AND p.reader_hash = $2`,
+    [slug, hashSecret(from), hashSecret(to)],
+  )
+
 /** The organizer erases one name from every part that carries it. */
 export async function removeName(slug: string, organizer: string, name: string) {
   const rows = await query(

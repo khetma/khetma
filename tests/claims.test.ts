@@ -221,6 +221,22 @@ describe.skipIf(!url)('claims', () => {
     expect(await service.getMemorial(memorialSlug)).toBeNull()
   })
 
+  it('moves the claims of one browser to another, in that khatma only', async () => {
+    const [here, elsewhere] = [await create(), await create()]
+    const [phone, laptop, stranger] = [newSecret(), newSecret(), newSecret()]
+    await service.claimParts(here.slug, [1], 'أحمد', phone)
+    await service.claimParts(here.slug, [2], 'أحمد', laptop)
+    await service.claimParts(here.slug, [3], 'منى', stranger)
+    await service.claimParts(elsewhere.slug, [2], 'أحمد', laptop)
+    await service.moveClaims(here.slug, laptop, phone)
+    const mine = async (slug: string, reader: string) => (await service.getKhatma(slug, { reader }))!.parts.filter((p) => p.mine).map((p) => p.n)
+    expect(await mine(here.slug, phone)).toEqual([1, 2])
+    expect(await mine(here.slug, laptop)).toEqual([])
+    expect(await mine(here.slug, stranger)).toEqual([3])
+    expect(await mine(elsewhere.slug, laptop)).toEqual([2])
+    expect(await service.finishPart(here.slug, 2, phone)).toBe('finished')
+  })
+
   it('removes a name and keeps what was read', async () => {
     const { slug, organizerKey } = await create()
     const [ahmad, mona] = [newSecret(), newSecret()]

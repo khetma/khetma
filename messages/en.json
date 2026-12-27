@@ -216,7 +216,8 @@
     "after": "When the time ends, it opens again for everyone",
     "remind": "Add a reminder to my calendar",
     "remindTitle": "Finish {part}, khatma for {name}",
-    "remindText": "Your claim ends soon. Open the khatma to continue, extend it, or leave it for someone else."
+    "remindText": "Your claim ends soon. Open the khatma to continue, extend it, or leave it for someone else.",
+    "device": "Continue on another device"
   },
   "done": {
     "title": "Completed",
@@ -313,6 +314,29 @@
     "removeConfirm": "Remove your name from this khatma?",
     "removeConfirmText": "What you read still counts, without your name. It cannot be undone.",
     "report": "Report this page",
-    "reportSubject": "Report a khatma page"
+    "reportSubject": "Report a khatma page",
+    "device": "Continue on another device",
+    "claimedElsewhere": "Claimed in another browser?"
+  },
+  "device": {
+    "title": "Continue on another device",
+    "text": "Open this link in the other browser or on the other phone. Your claim and your place come with it.",
+    "warning": "Keep it for yourself. Anyone who has it can read and finish in your name.",
+    "copy": "Copy my link",
+    "copied": "Copied",
+    "qr": "QR code for your own link",
+    "scan": "Or point the other phone's camera here",
+    "noneTitle": "Claimed in another browser?",
+    "none1": "WhatsApp often opens links in a browser of its own, so your claim stays there.",
+    "none2": "Open the khatma from the same place where you claimed. At the bottom of the page, press “Continue on another device”, copy the link, and open it here.",
+    "checking": "One moment",
+    "askTitle": "{name, select, none {Continue reading here?} other {Are you {name}?}}",
+    "askParts": "Your claims come to this device: {parts}.",
+    "askDone": "Everything you claimed here is finished. Your parts come to this device.",
+    "separator": ", ",
+    "confirm": "Yes, continue here",
+    "lostTitle": "This link does not work",
+    "lost": "The claim may have ended, or part of the link is missing. Copy it again from where you claimed.",
+    "retry": "Try again"
   }
 }

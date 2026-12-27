@@ -53,6 +53,7 @@ export default async function HoldPage({ params }: PartParams) {
           <div className="flex flex-col gap-2.5 pt-10 lg:pt-8">
             <ButtonLink href={`/k/${slug}/read/${part.n}`} arrow>{t('continue')}</ButtonLink>
             <a href={`/api/khatma/${slug}/reminder/${part.n}?lang=${locale}`} className={buttonVariants({ variant: 'text' })}>{t('remind')}</a>
+            <ButtonLink variant="text" href={`/k/${slug}/device`}>{t('device')}</ButtonLink>
             <HoldActions
               slug={slug}
               n={part.n}

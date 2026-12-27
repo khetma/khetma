@@ -59,7 +59,14 @@ export default async function KhatmaPage({ params }: SlugParams) {
         parts={parts}
         savedName={await readerName()}
       >
-        <PageFooter path={`/${locale}/k/${slug}`} removeNameFrom={khatma.parts.some((part) => part.mine && part.reader) && slug} />
+        <PageFooter
+          path={`/${locale}/k/${slug}`}
+          device={khatma.status === 'active' && khatma.counts.reading > 0 && {
+            href: `/k/${slug}/device`,
+            holds: khatma.parts.some((part) => part.mine && part.status === 'claimed'),
+          }}
+          removeNameFrom={khatma.parts.some((part) => part.mine && part.reader) && slug}
+        />
       </KhatmaBoard>
     </Page>
   )
