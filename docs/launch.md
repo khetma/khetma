@@ -4,7 +4,7 @@ The steps assume Coolify, but any server that runs Docker and Postgres works.
 
 ## 1. Server settings
 
-1. Add a Postgres 17 database in Coolify, then the app from this repository's `Dockerfile`, on port 3000.
+1. Add a Postgres 18 database in Coolify, then the app from this repository's `Dockerfile`, on port 3000.
 2. Set `DATABASE_URL` to the database's internal address.
 3. Set `APP_URL` to `https://khetma.app`. If it is missing or wrong, the app stops at start and the log says why. Links, QR codes and cookies depend on it.
 4. Set `TRUSTED_PROXY_HOPS`: `1` for Coolify alone, `2` with Cloudflare's proxy in front. If it is wrong, either everyone shares one abuse limit or anyone can avoid it.
@@ -19,7 +19,7 @@ The site tells browsers to use HTTPS on its address and every address under it, 
 1. In Coolify, add an S3-compatible storage at a different company from your server.
 2. Open the database, then **Backups**, then **+ Add**. Use `0 2 * * *` (every night at 2), turn on saving to S3, and keep 14 days. Deleted names stay in backups that long, which is what the privacy policy (`/en/privacy`) means by "a limited time".
 3. Run one backup now and check that the file is in the storage.
-4. **Try restoring it.** A backup nobody has restored is only a hope. Download the file, then:
+4. **Try restoring it.** A backup nobody has restored is only a hope. Download the file, then, with the Postgres 18 tools:
 
 ```bash
 createdb khatma_restore
