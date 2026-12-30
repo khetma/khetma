@@ -309,3 +309,14 @@ describe('translations', () => {
     expect(keys(en).sort()).toEqual(keys(ar).sort())
   })
 })
+
+describe('files for robots', () => {
+  it('names a way to report a security problem, which has not expired', async () => {
+    const { GET } = await import('@/app/.well-known/security.txt/route')
+    const text = await GET().text()
+    expect(text).toMatch(/^Contact: https:/)
+    const left = Date.parse(/^Expires: (.+)$/m.exec(text)![1]!) - Date.now()
+    expect(left).toBeGreaterThan(0)
+    expect(left).toBeLessThan(365 * 24 * 60 * 60_000)
+  })
+})

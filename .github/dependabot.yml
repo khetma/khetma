@@ -9,6 +9,10 @@ updates:
       # Follows the Node version in the Dockerfile.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # The lint rules (typescript-eslint, from eslint-config-next) can't run with TypeScript 7 yet.
+      # Remove this when they can: https://github.com/typescript-eslint/typescript-eslint/issues/10940
+      - dependency-name: typescript
+        versions: ['>=7']
     groups:
       minor-and-patch:
         update-types: [minor, patch]
