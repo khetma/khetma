@@ -11,18 +11,20 @@ export type MushafBlock = {
 const mark = (number: number) => `\u06dd${digits('ar', number)}`
 
 /** One mushaf page on paper. The Quran text is always Arabic and right to left, in both languages. */
-export function MushafPage({ blocks, page, playing, className, ayahLabel, onAyah }: {
+export function MushafPage({ blocks, page, playing, className, label, ayahLabel, onAyah }: {
   blocks: MushafBlock[]
   page: number
   playing: string | null
   className?: string
+  /** Says where in the part this page is. The focus comes here after a page is turned. */
+  label?: string
   /** Names the button on each ayah's number. */
   ayahLabel?: (number: number) => string
   /** Makes every ayah something to press. */
   onAyah?: (key: string) => void
 }) {
   return (
-    <article lang="ar" dir="rtl" className={cn('flex-col bg-paper p-[9px] text-ink', className ?? 'flex')}>
+    <article lang="ar" dir="rtl" data-sheet tabIndex={-1} aria-label={label} className={cn('flex-col outline-none bg-paper p-[9px] text-ink', className ?? 'flex')}>
       <div className="flex flex-1 flex-col border border-paper-line p-1">
         <div className="flex flex-1 flex-col items-center gap-2 border border-paper-line px-[13px] pt-3.5 pb-2.5 lg:px-7 lg:pt-6">
           {blocks.map((block) => (

@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ar from '@/messages/ar.json'
 import en from '@/messages/en.json'
 import { calendarFile, remindAt } from '@/lib/calendar'
-import { slugFromLink } from '@/lib/share-link'
-import { ayahSchema, cleanText, createSchema, readerNameSchema, slugSchema } from '@/lib/schemas'
+import { pageFromLink, pathFromLink } from '@/lib/share-link'
+import { cleanText } from '@/lib/clean-text'
+import { ayahSchema, createSchema, readerNameSchema, slugSchema } from '@/lib/schemas'
 import { resolveAudioUrl } from '@/lib/server/audio'
-import { settingsProblems } from '@/lib/server/check-env'
+import { settingsProblems, settingsWarnings } from '@/lib/server/check-env'
 import { memo } from '@/lib/server/memo'
 import { clientAddress } from '@/lib/server/rate-limit'
 import { sharedPage, sitemapEntries } from '@/lib/server/seo'
@@ -19,14 +20,14 @@ describe('text people type', () => {
     expect(cleanText('می\u200cروم')).toBe('می\u200cروم')
   })
   it('needs a real name', () => {
-    expect(readerNameSchema.safeParse('\u202e \u200b').success).toBe(false)
+    for (const blank of ['\u202e \u200b', '\u200c', '\u200d\u200c', '\u3164', '\u115f', '.', '\ud800']) expect(readerNameSchema.safeParse(blank).success).toBe(false)
     expect(readerNameSchema.safeParse('أ'.repeat(41)).success).toBe(false)
     expect(readerNameSchema.parse(' منى ')).toBe('منى')
   })
   it('checks khatma settings', () => {
     const good = { name: 'محمود', gender: 'm', dua: '', split: 'juz', pagesPerPart: '1', holdMinutes: '2880', targetDate: '' }
     expect(createSchema.parse(good).targetDate).toBeNull()
-    for (const bad of [{ holdMinutes: '5' }, { split: 'all' }, { pagesPerPart: '0' }, { targetDate: '2026-13-40' }, { name: ' ' }]) {
+    for (const bad of [{ holdMinutes: '5' }, { split: 'all' }, { pagesPerPart: '0' }, { targetDate: '2026-13-40' }, { targetDate: '0001-01-01' }, { targetDate: '2999-01-01' }, { name: ' ' }]) {
       expect(createSchema.safeParse({ ...good, ...bad }).success).toBe(false)
     }
   })
@@ -82,12 +83,24 @@ describe('khatma links', () => {
   it('finds the id in a link, a whole message, or on its own', () => {
     const slug = newSlug()
     expect(slugSchema.parse(slug)).toBe(slug)
-    expect(slugFromLink(slug)).toBe(slug)
-    expect(slugFromLink(`https://khatma.example/ar/k/${slug}/share?x=1`)).toBe(slug)
-    expect(slugFromLink(`السلام عليكم\nhttps://khatma.example/ar/k/${slug}\nجزاكم الله خيرًا`)).toBe(slug)
+    expect(pathFromLink(slug)).toBe(`/k/${slug}`)
+    expect(pathFromLink(`https://khatma.example/ar/k/${slug}/share?x=1`)).toBe(`/k/${slug}`)
+    expect(pathFromLink(`السلام عليكم\nhttps://khatma.example/ar/k/${slug}\nجزاكم الله خيرًا`)).toBe(`/k/${slug}`)
+    // A private link keeps its key, or it would open nothing.
+    for (const kind of ['manage', 'resume']) {
+      const path = `/k/${slug}/${kind}#${newSecret()}`
+      expect(pathFromLink(`https://khetma.app/ar${path}`)).toBe(path)
+    }
+  })
+  it('finds the reported page in a whole email', () => {
+    const slug = newSlug()
+    expect(pageFromLink(`https://khetma.app/ar/m/${slug}\n\nهذه الصفحة مسيئة`)).toEqual({ kind: 'm', slug })
+    expect(pageFromLink(`https://khetma.app/ar/k/${slug}/done`)).toEqual({ kind: 'k', slug })
+    expect(pageFromLink(slug)).toEqual({ kind: undefined, slug })
+    expect(pageFromLink('https://khetma.app/ar')).toBeNull()
   })
   it('refuses anything else', () => {
-    for (const text of ['', 'hello', 'https://evil.example/', '/k/short', '//evil.example/k/../..']) expect(slugFromLink(text)).toBeNull()
+    for (const text of ['', 'hello', 'https://evil.example/', '/k/short', '//evil.example/k/../..']) expect(pathFromLink(text)).toBeNull()
   })
 })
 
@@ -115,14 +128,42 @@ describe('recitation', () => {
   })
 
   describe('with a stand-in for the API', () => {
+    let allowed = true
     beforeEach(() => {
       vi.resetModules()
+      allowed = true
+      vi.doMock('@/lib/server/rate-limit', () => ({ siteWithinLimit: async () => allowed }))
       vi.stubEnv('QF_CLIENT_ID', 'id')
       vi.stubEnv('QF_CLIENT_SECRET', 'secret')
     })
     afterEach(() => {
       vi.unstubAllEnvs()
       vi.unstubAllGlobals()
+      vi.useRealTimers()
+      vi.doUnmock('@/lib/server/rate-limit')
+    })
+    it('leaves the API alone after a failure, when told to slow down, and past the shared limit', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+      let calls = 0
+      let status = 500
+      vi.stubGlobal('fetch', async (url: string) => {
+        if (url.endsWith('/oauth2/token')) return Response.json({ access_token: 'token', expires_in: 36_000 })
+        calls++
+        return new Response('{}', { status })
+      })
+      const { reciters } = await import('@/lib/server/audio')
+      for (let i = 0; i < 3; i++) await expect(reciters('ar')).rejects.toThrow()
+      expect(calls).toBe(1)
+      vi.setSystemTime(Date.now() + 31_000)
+      status = 429
+      await expect(reciters('ar')).rejects.toThrow()
+      // 429 is about the whole site, so nothing else is asked either.
+      await expect(reciters('en')).rejects.toThrow()
+      expect(calls).toBe(2)
+      vi.setSystemTime(Date.now() + 61_000)
+      allowed = false
+      await expect(reciters('en')).rejects.toThrow('limit')
+      expect(calls).toBe(2)
     })
     it('signs in, reads the page, names the reciter and drops unknown hosts', async () => {
       const calls: string[] = []
@@ -201,10 +242,18 @@ describe('alerts', () => {
     vi.stubEnv('ALERT_WEBHOOK_URL', 'https://discord.com/api/webhooks/1/x')
     await sendAlert(new Error('down'), 'render /x')
     await sendAlert(new Error('down'), 'render /x')
-    expect(sent).toEqual([JSON.stringify({ content: 'Khetma error in render /x: down' })])
+    expect(sent).toEqual([JSON.stringify({ content: 'Khetma error in render /x: down', allowed_mentions: { parse: [] } })])
     vi.setSystemTime(Date.now() + 11 * 60_000)
     await sendAlert(new Error('still down'), 'render /x')
     expect(sent[1]).toContain('1 more')
+    // One problem does not hide another, and a stranger's nonsense hides none.
+    await sendAlert(new SyntaxError('Unexpected token'), 'route /y')
+    await sendAlert(new Error('Invalid Server Actions request.'), 'action /y')
+    await sendAlert(new Error('database gone'), 'route /y')
+    expect(sent).toHaveLength(3)
+    vi.stubEnv('ALERT_WEBHOOK_URL', 'https://hooks.slack.com/services/x')
+    await sendAlert(new Error('<!channel> & more'), 'route /z')
+    expect(sent[3]).toContain('&lt;!channel&gt; &amp; more')
   })
 })
 
@@ -222,7 +271,10 @@ describe('settings', () => {
   it('refuse what would break links, cookies or recitation', () => {
     for (const APP_URL of [undefined, '', 'khetma.app', 'http://khetma.app', 'https://khetma.app/ar']) expect(settingsProblems({ ...good, APP_URL })).toHaveLength(1)
     expect(settingsProblems({ ...good, DATABASE_URL: ' ' })).toHaveLength(1)
-    expect(settingsProblems({ ...good, QF_CLIENT_ID: 'x' })).toHaveLength(1)
+    for (const bad of [{ QF_CLIENT_ID: 'x' }, { QF_ENV: 'live' }, { TRUSTED_PROXY_HOPS: 'two' }, { TRUSTED_PROXY_HOPS: '0' }, { CONTACT_EMAIL: 'me' }, { ALERT_WEBHOOK_URL: 'hooks.slack.com/x' }])
+      expect(settingsProblems({ ...good, ...bad })).toHaveLength(1)
+    expect(settingsWarnings({ ...good, TRUSTED_PROXY_HOPS: '2', CONTACT_EMAIL: 'a@example.com' })).toEqual([])
+    expect(settingsWarnings({ APP_URL: 'http://localhost:3000' })).toHaveLength(3)
   })
 })
 

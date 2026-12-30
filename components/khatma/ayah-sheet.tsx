@@ -33,7 +33,7 @@ export function AyahSheet({ ayah, surah, onListen, onClose }: {
     <Sheet labelledBy="ayah-title" onClose={onClose}>
       <div className="flex flex-col gap-5">
         <h2 id="ayah-title" className="font-display text-[28px] leading-[42px] ltr:text-2xl">{t('ayahTitle', { surah, number: digits(locale, ayah.number), key: ayah.key })}</h2>
-        <p lang="ar" dir="rtl" className="max-h-[30dvh] overflow-y-auto font-quran text-[23px] leading-[48px]">{ayah.text}</p>
+        <p lang="ar" dir="rtl" tabIndex={0} className="max-h-[30dvh] overflow-y-auto font-quran text-[23px] leading-[48px]">{ayah.text}</p>
         <Button className="gap-2.5" onClick={onListen}><PlayIcon playing={false} className="fill-current" />{t('listenFrom')}</Button>
         <section aria-live="polite" className="flex flex-col gap-2 border-t border-dotted border-gold pt-4">
           <h3 className="font-display text-2xl leading-9 text-gold">{t('meaning')}</h3>

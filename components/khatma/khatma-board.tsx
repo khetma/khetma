@@ -1,13 +1,15 @@
 'use client'
 
 import { useLocale, useTranslations } from 'next-intl'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Button, ButtonLink } from '@/components/ui/button'
+import { UserText } from '@/components/ui/user-text'
 import { CheckIcon } from '@/components/ui/icons'
 import { Link, useRouter } from '@/i18n/navigation'
 import { digits, duration } from '@/lib/format'
 import type { Locale } from '@/i18n/routing'
 import type { Split } from '@/lib/quran/splits'
+import { forgetFinished, justFinished } from '@/lib/just-finished'
 import { cn } from '@/lib/utils'
 import { ClaimSheet } from './claim-sheet'
 import { ProgressBar } from './progress-bar'
@@ -85,10 +87,18 @@ export function KhatmaBoard({ slug, version, name, dua, split, holdMinutes, clos
     }
   }, [closed, router, slug, version])
 
+  const [finished] = useState(() => justFinished(slug))
+  const finishedRef = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    finishedRef.current?.focus({ preventScroll: true })
+    forgetFinished()
+  }, [])
+
   const num = (value: number) => digits(locale, value)
   const ownHref = (part: BoardPart) =>
-    `/k/${slug}/${(part.minutesLeft ?? 0) <= ENDING_SOON_MINUTES ? 'hold' : 'read'}/${part.n}`
-  const own = parts.find((part) => part.mine && part.status === 'claimed')
+    `/k/${slug}/${part.status === 'claimed' && (part.minutesLeft ?? 0) <= ENDING_SOON_MINUTES ? 'hold' : 'read'}/${part.n}`
+  // An open part that is still theirs ran out of time, but they can finish it until somebody takes it.
+  const own = parts.find((part) => part.mine && part.status === 'claimed') ?? parts.find((part) => part.mine && part.status === 'open')
   const firstOpen = parts.find((part) => part.status === 'open')
   const long = name.length > 26
 
@@ -99,9 +109,11 @@ export function KhatmaBoard({ slug, version, name, dua, split, holdMinutes, clos
         <Button className="flex-1" onClick={() => setPicked(firstOpen.n)}>{t('claim', { kind: split })}</Button>
       )}
       {!closed && !own && !firstOpen && full}
-      <ButtonLink variant="outline" href={`/k/${slug}/share`} className={cn('md:px-[34px]', (closed || (!own && !firstOpen && !full)) && 'flex-1')}>
-        {app('share')}
-      </ButtonLink>
+      {!closed && (
+        <ButtonLink variant="outline" href={`/k/${slug}/share`} className={cn('md:px-[34px]', !own && !firstOpen && !full && 'flex-1')}>
+          {app('share')}
+        </ButtonLink>
+      )}
     </div>
   )
 
@@ -118,13 +130,14 @@ export function KhatmaBoard({ slug, version, name, dua, split, holdMinutes, clos
             >
               {/* One sentence with the name, on its own line. */}
               <span className="block text-[0.56em] leading-[1.5] text-gold">{t('for')} </span>
-              {name}
+              <UserText>{name}</UserText>
             </h1>
             <p className="max-w-[330px] font-display text-[22px] leading-9 text-balance text-soft md:max-w-xl md:text-[27px] md:leading-[44px] ltr:text-lg ltr:leading-7 md:ltr:text-2xl md:ltr:leading-9">
-              {dua}
+              <UserText>{dua}</UserText>
             </p>
           </div>
           <div className="flex flex-col gap-3.5 md:w-[460px] md:max-w-full md:gap-4">
+            {finished !== null && <p ref={finishedRef} tabIndex={-1} className="text-center font-display text-[22px] leading-9 text-gold outline-none md:text-start">{t('finishedPart', { part: names('name', { kind: split, n: num(finished) }) })}</p>}
             <p className="text-center text-[17px] leading-[26px] md:text-start md:text-xl md:leading-[30px]">
               {closed
                 ? t('closed')
@@ -179,7 +192,7 @@ function Tile({ part, split, closed, href, onPick, texts: { t, time, names }, lo
   if (part.status === 'open') {
     if (closed) return <div className={cn(box, 'text-muted')}>{number()}</div>
     return (
-      <button type="button" onClick={onPick} aria-label={`${names('name', { kind: split, n: digits(locale, part.n) })}${locale === 'ar' ? '،' : ','} ${t('open')}`} className={cn(box, 'bg-fill text-on-fill transition-opacity hover:opacity-85 active:opacity-70')}>
+      <button type="button" onClick={onPick} aria-label={`${names('name', { kind: split, n: digits(locale, part.n) })} ${t('open')}`} className={cn(box, 'bg-fill text-on-fill transition-opacity hover:opacity-85 active:opacity-70')}>
         {number()}
         <span className={cn(small, 'font-medium')}>{t('open')}</span>
       </button>
@@ -190,7 +203,7 @@ function Tile({ part, split, closed, href, onPick, texts: { t, time, names }, lo
       <div className={cn(box, 'bg-tile text-muted')}>
         {number()}
         <span className={small}>
-          <span dir="auto" className="block truncate text-fg">{part.reader} </span>
+          <span dir="auto" className="block truncate text-fg">{part.reader && <UserText>{part.reader}</UserText>} </span>
           <span className="flex items-center justify-center gap-1.5 text-gold"><CheckIcon />{t('done')}</span>
         </span>
       </div>
@@ -202,7 +215,7 @@ function Tile({ part, split, closed, href, onPick, texts: { t, time, names }, lo
     <>
       {number()}
       <span className={small}>
-        <span dir="auto" className="block truncate">{part.reader} </span>
+        <span dir="auto" className="block truncate">{part.reader && <UserText>{part.reader}</UserText>} </span>
         <span>{time('left', duration(locale, part.minutesLeft ?? 0))}</span>
       </span>
     </>

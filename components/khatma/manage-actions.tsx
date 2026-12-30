@@ -46,6 +46,14 @@ export function CloseKhatma({ slug }: { slug: string }) {
   return <ConfirmButton variant="outline" label={t('close')} title={t('closeConfirm')} text={t('closeConfirmText')} action={() => closeAction(slug)} />
 }
 
+/** The private link was opened where the page already works: its key should not stay in the address bar. */
+export function HideKey() {
+  useEffect(() => {
+    if (window.location.hash) window.history.replaceState(window.history.state, '', window.location.pathname)
+  }, [])
+  return null
+}
+
 /** Opens the page from a private manage link: trades the key after # for a cookie, then hides it. */
 export function Unlock({ slug }: { slug: string }) {
   const t = useTranslations('manage')

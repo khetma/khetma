@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import { Column, Page, TopBar } from '@/components/khatma/chrome'
+import { Moderation } from '@/components/khatma/moderation'
 import { ReviewList } from '@/components/khatma/review-list'
 import type { Locale } from '@/i18n/routing'
 import { counted } from '@/lib/format'
@@ -32,6 +33,11 @@ export default async function AdminPage({ params }: { params: Promise<{ locale: 
           <h2 className={heading}>{t('public')}</h2>
           <p className="max-w-[680px] text-base leading-7 text-muted">{t('count', counted(locale, shown.total))} {t('publicText')}</p>
           <ReviewList key={shown.items.map((item) => item.slug + item.rev).join()} items={shown.items} />
+        </section>
+        <section className="flex flex-col gap-2">
+          <h2 className={heading}>{t('removeTitle')}</h2>
+          <p className="max-w-[680px] pb-2 text-base leading-7 text-muted">{t('removeText')}</p>
+          <Moderation />
         </section>
       </Column>
     </Page>

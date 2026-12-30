@@ -8,13 +8,14 @@
     "otherLanguage": "العربية",
     "share": "Share",
     "notNow": "Not now",
-    "error": "Could not connect. Try again",
+    "error": "That did not work. Check your connection and try again",
     "rateLimited": "Too many tries. Wait a little and try again",
-    "mine": "My khatmas"
+    "mine": "My khatmas",
+    "cookies": "Your browser blocks cookies, so it would not remember that this is yours. Allow them and try again"
   },
   "home": {
-    "metaTitle": "Group Quran khatma online for someone you have lost | Khetma",
-    "metaDescription": "Start a group Quran khatma for someone you love in a minute. Send the link to family and friends, and each person picks a juz and reads it on their phone. Free, no account, no ads.",
+    "metaTitle": "Quran khatam online for the deceased: group khatma | Khetma",
+    "metaDescription": "Start a group Quran khatma (khatam) for someone who has died. Share one link, and each person picks a juz and reads it. Free, no account, no ads.",
     "navHow": "How it works",
     "navQuestions": "Questions",
     "title": "A group khatma for someone you have lost",
@@ -51,7 +52,7 @@
     "chatText1": "I took juz 5",
     "chatName2": "Umm Yusuf",
     "chatText2": "Juz Amma for me, and I claimed one for Yusuf too",
-    "chatName3": "Omar",
+    "chatName3": "Ziad",
     "chatText3": "Finished mine on the train. May Allah accept it from us all",
     "boardTitle": "See what is read and what is left",
     "boardText": "The khatma page shows all thirty juz and who is reading each one, so you know at a glance how far you have come.",
@@ -85,7 +86,7 @@
     "q3": "Do readers need an app or an account?",
     "a3": "No. They open the link on a phone or a computer, write their name and start reading.",
     "q4": "What if someone does not finish their juz?",
-    "a4": "Each claim lasts a set time, 48 hours unless you change it. If it ends before the reading is done, the juz opens again for someone else. The reader can extend it before it ends.",
+    "a4": "Each claim lasts a set time, 48 hours unless you change it. If it ends before the reading is done, the juz opens again for someone else. The reader can extend it once before it ends.",
     "q5": "Who can see the khatma page?",
     "a5": "Only people who have the link, unless whoever started it asks to show it on the page of open khatmas. We ask search engines not to show khatma pages, because they have people's names on them.",
     "q6": "Where does the Quran text come from?",
@@ -97,7 +98,9 @@
     "navOpen": "Open khatmas",
     "joinText": "No link and nobody to start for?",
     "joinLink": "Join an open khatma",
-    "privacy": "Privacy policy"
+    "privacy": "Privacy policy",
+    "q7": "Is a khatma the same as a khatam?",
+    "a7": "Yes. Khatma, khatam and khitmah are spellings of the same thing: reading the whole Quran from beginning to end. Here a family shares it, on behalf of someone who has died."
   },
   "part": {
     "name": "{kind, select, juz {Juz} hizb {Hizb} page {Page} other {Part}} {n}",
@@ -111,13 +114,14 @@
     "within": "{unit, select, days {{count, plural, one {{n} day} other {{n} days}}} other {{count, plural, one {{n} hour} other {{n} hours}}}}",
     "remains": "{unit, select, minutes {{count, plural, one {{n} minute} other {{n} minutes}}} days {{count, plural, one {{n} day} other {{n} days}}} other {{count, plural, one {{n} hour} other {{n} hours}}}} left",
     "onHold": "{unit, select, minutes {{count, plural, one {minute} other {minutes}}} days {{count, plural, one {day} other {days}}} other {{count, plural, one {hour} other {hours}}}} left on your claim",
-    "extend": "Add {unit, select, days {{count, plural, one {{n} day} other {{n} days}}} other {{count, plural, one {{n} hour} other {{n} hours}}}}"
+    "extend": "Add {unit, select, days {{count, plural, one {{n} day} other {{n} days}}} other {{count, plural, one {{n} hour} other {{n} hours}}}}",
+    "over": "Time is up"
   },
   "create": {
     "title": "New khatma",
     "name": "Name of the deceased",
     "dua": "A short prayer",
-    "duaDefault": "{gender, select, f {O Allah, forgive her, have mercy on her, and fill her grave with light} other {O Allah, forgive him, have mercy on him, and fill his grave with light}}",
+    "duaDefault": "{gender, select, f {O Allah, forgive her, have mercy on her, and fill her grave with light and make its entrance wide} other {O Allah, forgive him, have mercy on him, and fill his grave with light and make its entrance wide}}",
     "gender": "The prayer is for",
     "genderM": "Him",
     "genderF": "Her",
@@ -152,9 +156,10 @@
     "listed": "Who can join?",
     "listedNo": "With the link",
     "listedYes": "Everyone",
-    "listedNoText": "Only people you send the link to can find it.",
+    "listedNoText": "Only people who have the link can open it.",
     "listedYesText": "After we approve it, it appears on the page of open khatmas. Anyone can join and see the names of the readers. You can change this later.",
-    "privacy": "What we store, and who can see it"
+    "privacy": "What we store, and who can see it",
+    "metaTitle": "Create a group Quran khatma"
   },
   "share": {
     "title": "It is ready",
@@ -189,7 +194,8 @@
     "claim": "Claim a part",
     "continue": "Continue reading",
     "manage": "Manage",
-    "closed": "This khatma is closed. May Allah reward everyone who read"
+    "closed": "This khatma is closed. May Allah reward everyone who read",
+    "finishedPart": "You finished {part}. May Allah accept it from you"
   },
   "claim": {
     "name": "Your name, as others will see it",
@@ -210,7 +216,6 @@
   },
   "reader": {
     "title": "Reading {part}",
-    "surah": "سورة {name}",
     "pageOf": "Page {page} of {total}",
     "saved": "Your place is saved",
     "previous": "Previous",
@@ -247,7 +252,8 @@
       "muallim": "for teaching"
     },
     "reciter": "Reciter:",
-    "recitationSource": "Recitation from Quran Foundation"
+    "recitationSource": "Recitation from Quran Foundation",
+    "late": "Your time for this part has run out. You can still read on and finish it, unless someone else takes it."
   },
   "hold": {
     "title": "Your claim",
@@ -270,10 +276,11 @@
     "listSeparator": ", ",
     "another": "{gender, select, f {Start another for her} other {Start another for him}}",
     "openActive": "Open the current khatma",
-    "memorial": "Memorial page"
+    "memorial": "Memorial page",
+    "startOwn": "Start a khatma for someone you lost"
   },
   "memorial": {
-    "count": "{count, plural, =0 {No khatma completed yet} one {{n} khatma, a lasting charity} other {{n} khatmas, a lasting charity}}{count, plural, =0 {} other {{gender, select, f { for her} other { for him}}}}",
+    "count": "{count, plural, =0 {No khatma completed yet} one {{n} khatma read} other {{n} khatmas read}}{count, plural, =0 {} other {{gender, select, f { for her} other { for him}}}}",
     "ordinal": "{i, select, 1 {First} 2 {Second} 3 {Third} 4 {Fourth} 5 {Fifth} 6 {Sixth} 7 {Seventh} 8 {Eighth} 9 {Ninth} 10 {Tenth} other {{n}}}",
     "readers": "{count, plural, one {{n} reader} other {{n} readers}}",
     "start": "Start a khatma",
@@ -334,7 +341,7 @@
     "fontsTitle": "Fonts",
     "fonts": "Amiri Quran, Amiri, Reem Kufi and IBM Plex Sans Arabic, all under the SIL Open Font License.",
     "termsTitle": "Terms of use",
-    "terms": "The service is free, as is, with no warranty. Do not write anything that disrespects the Quran or any person.",
+    "terms": "Khatmas are only for people who have died, started by family or friends. Do not write anything that insults the Quran or any person. We may remove any page or name. The service is free, as is, with no warranty.",
     "metaDescription": "Where the Quran text, recitations and fonts on Khetma come from, and the terms of use.",
     "contactTitle": "Contact",
     "contact": "Write to us to report a page, or to have a name or a khatma removed. Send its link with your message.",
@@ -348,22 +355,22 @@
     "updated": "Last updated {date}",
     "storedTitle": "What we store",
     "storedCreator": "When you create a khatma: the name of the deceased, whether they were a man or a woman, the prayer you write, and your choices for the khatma, such as how it is divided and its end date.",
-    "storedReader": "When you claim a part: the name you write, the parts you claimed, the page you reached, and when you finished. You may use a first name or a nickname.",
-    "storedAddress": "To stop abuse, we keep a scrambled form of your network address for about an hour. We do not store the address itself in our database.",
+    "storedReader": "When you claim a part: the name you write, the parts you claimed, the page you reached, when you finished, and a coded key that links your parts to your browser. You may use a first name or a nickname.",
+    "storedAddress": "To stop abuse, we keep a coded form of your network address for about an hour, which we use only to count requests. We do not store the address itself in our database.",
     "seenTitle": "Who can see it",
     "seenLink": "Anyone who has a khatma's link can see the name of the deceased, the prayer, and the readers' names. Anyone can pass the link on, so write only what you are happy to share.",
-    "seenPublic": "A khatma is for people with the link unless its creator opens it to everyone. Once we approve it, it appears on the page of open khatmas and anyone can see it.",
+    "seenPublic": "A khatma is for people with the link unless its creator opens it to everyone. Once we approve it, it appears on the page of open khatmas and anyone can see it. Its creator can ask to open it later. Names already written then become visible to everyone. You can remove yours at any time.",
     "seenSearch": "We ask search engines not to list any page with people's names on it.",
     "seenOwner": "Whoever runs the site can see what is stored, and looks at it only to approve a public khatma, answer a report or fix a problem.",
     "googleTitle": "Signing in with Google",
     "googleStored": "Signing in is optional. If you do, we receive your email address and the number Google gives your account, and store both. We also store the keys to your khatmas, encrypted. We never see your Google password, contacts or messages.",
-    "googleUse": "We use this only to sign you in and to show your khatmas on your other devices. We do not send you email, and other readers never see your address.",
+    "googleUse": "We use this only to sign you in and to show your khatmas on your other devices, and to recognise the site's administrators. We do not send you email, and other readers never see your address.",
     "googleLink": "Google's privacy policy",
     "cookiesTitle": "Cookies",
     "cookies": "Cookies are small notes kept in your browser. We use only the ones the site needs:",
     "cookie": {
       "name": "The name you wrote, so you do not type it again. Kept for a year.",
-      "keys": "Secret keys that prove which khatmas and parts are yours. Kept for a year.",
+      "keys": "Secret keys, and the list of khatmas you joined, that prove which khatmas and parts are yours. Kept for a year.",
       "look": "Your choice of light or dark and of the reciter, kept for a year, and your language, kept until you close the browser.",
       "session": "If you sign in, a key that keeps you signed in. Kept for 180 days, or until you sign out.",
       "attempt": "While you sign in, a short note that protects the trip to Google and back. It lasts 10 minutes."
@@ -373,12 +380,12 @@
     "othersAudio": "Recitations play straight from Quran Foundation's servers. When you press Listen, those servers see your network address, as with any site you visit. We do not send them your name or your khatma.",
     "othersAudioLink": "Quran Foundation",
     "keptTitle": "How long we keep it",
-    "kept": "A khatma, its names and its memorial page stay until someone deletes them, so that the family can come back to them.",
-    "keptExpired": "If your time for a part runs out, your name leaves the page at once. It may stay in our database until someone else claims that part or the khatma is deleted.",
-    "keptBackups": "Deleted data may stay in backups for a limited time before it is erased there too.",
+    "kept": "A khatma, its names and its memorial page stay until someone deletes them, so that the family can come back to them. A khatma in which nobody read anything is deleted after 90 days, or after its end date if that is later.",
+    "keptExpired": "If your time for a part runs out, your name leaves the page at once. It is erased from our database about a month later, or sooner if someone else claims that part or you press “Remove my name”.",
+    "keptBackups": "Deleted data may stay in backups for up to 14 days before it is erased there too.",
     "deleteTitle": "How to delete it",
     "deleteName": "Your name: open the khatma in the browser you claimed from and press “Remove my name”. What you read still counts, and you can add your name again. The khatma's creator can also remove a name.",
-    "deleteKhatma": "A khatma: its creator can delete it, with every name on it, from its manage page.",
+    "deleteKhatma": "A khatma: its creator can delete it, with every name on it, from its manage page. The person's name and page stay if another khatma was started for them.",
     "deleteAccount": "Your account: open “My khatmas” and press “Delete my account”. Your khatmas themselves stay.",
     "changesTitle": "Changes",
     "changes": "If we change what we store or how we use it, we will update this page and the date at the top.",
@@ -478,7 +485,24 @@
     "nonePublic": "Nothing is public yet.",
     "readers": "Readers:",
     "open": "Open",
-    "openLabel": "Open the khatma for {name}"
+    "openLabel": "Open the khatma for {name}",
+    "removeTitle": "Remove a page or a name",
+    "removeText": "When you get a report, paste its link here. You see what is on the page before you remove anything.",
+    "removeLink": "Link of the khatma or memorial page",
+    "removeLook": "Look",
+    "removeNotFound": "No page has this link",
+    "removeDone": "Removed",
+    "removeKhatma": "One khatma",
+    "removeMemorial": "A memorial page with {count, plural, one {{n} khatma} other {{n} khatmas}}",
+    "removeNames": "Readers’ names",
+    "removeName": "Remove",
+    "removeNameLabel": "Remove the name {name}",
+    "removeNameConfirm": "Remove the name {name}?",
+    "removeNameText": "What they read still counts, without the name. They can’t put it back on the same parts.",
+    "removePage": "Remove the page for good",
+    "removePageConfirm": "Remove the page for {name} for good?",
+    "removeOneText": "This khatma and every name on it are erased. The memorial page and its other khatmas stay. This can’t be undone.",
+    "removeWholeText": "The memorial page, {count, plural, one {its khatma} other {all {n} of its khatmas}} and every name are erased. This can’t be undone."
   },
   "more": {
     "title": "Are there many of you?",

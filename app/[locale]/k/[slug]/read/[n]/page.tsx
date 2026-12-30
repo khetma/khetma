@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { Amiri_Quran } from 'next/font/google'
 import { getTranslations } from 'next-intl/server'
 import { cookies } from 'next/headers'
 import { Column, Page, TopBar } from '@/components/khatma/chrome'
@@ -9,6 +10,9 @@ import { partRange, readerPage } from '@/lib/quran/parts'
 import { audioEnabled } from '@/lib/server/audio'
 import { loadKhatma, type PartParams } from '@/lib/server/page'
 import { PRIVATE } from '@/lib/server/seo'
+
+// Loaded with the page here, and only here: when it comes late, every line of the Quran jumps.
+const amiriQuran = Amiri_Quran({ subsets: ['arabic', 'latin'], weight: '400', variable: '--font-amiri-quran' })
 
 type Props = PartParams & { searchParams: Promise<{ p?: string }> }
 
@@ -23,7 +27,7 @@ export default async function ReadPage({ params, searchParams }: Props) {
   const { locale, slug, n } = await params
   const khatma = await loadKhatma(slug)
   const part = khatma.parts[Number(n) - 1]
-  if (khatma.status !== 'active' || !part?.mine || part.status !== 'claimed') {
+  if (khatma.status !== 'active' || !(part?.late || (part?.mine && part.status === 'claimed'))) {
     return redirect({ href: `/k/${slug}`, locale })
   }
   const range = partRange(khatma.split, khatma.pagesPerPart, part.n)
@@ -39,16 +43,19 @@ export default async function ReadPage({ params, searchParams }: Props) {
   const partName = names('name', { kind: khatma.split, n: digits(locale, part.n) })
   return (
     <Page>
-      <Column>
+      <Column className={amiriQuran.variable}>
         <TopBar
           back={`/k/${slug}`}
           title={partName}
           end={
-            <Link href={`/k/${slug}/hold/${part.n}`} className="flex h-11 items-center px-1.5 text-[15px] text-gold">
-              {time('left', duration(locale, part.minutesLeft ?? 0))}
-            </Link>
+            part.late ? <span className="px-1.5 text-[15px] text-muted">{time('over')}</span> : (
+              <Link href={`/k/${slug}/hold/${part.n}`} className="flex h-11 items-center px-1.5 text-[15px] text-gold">
+                {time('left', duration(locale, part.minutesLeft ?? 0))}
+              </Link>
+            )
           }
         />
+        {part.late && <p role="status" className="px-6 pb-3 text-center text-base leading-7 text-balance">{(await getTranslations('reader'))('late')}</p>}
         <Reader
           key={offset}
           slug={slug}

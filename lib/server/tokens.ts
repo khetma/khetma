@@ -9,7 +9,7 @@ export const hashSecret = (secret: string) => createHash('sha256').update(secret
  * khatma then gives nothing away about the others, and the database can't tell they share a reader.
  */
 export const khatmaSecret = (secret: string, slug: string) => createHmac('sha256', secret).update(slug).digest('base64url')
-export const isSecret = (value: string | undefined): value is string => /^[\w-]{43}$/.test(value ?? '')
+export const isSecret = (value: unknown): value is string => typeof value === 'string' && /^[\w-]{43}$/.test(value)
 
 // No 0/O, 1/l/I: links get read aloud and typed from print.
 const ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz'

@@ -8,7 +8,7 @@ import { contactEmail, publicListOn, signInOn } from '@/lib/server/env'
 import { publicPage } from '@/lib/server/seo'
 
 /** Change this date whenever the meaning of the text changes. */
-const UPDATED = '2026-12-27'
+const UPDATED = '2026-12-30'
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: Locale }> }): Promise<Metadata> {
   const { locale } = await params

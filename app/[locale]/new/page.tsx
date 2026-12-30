@@ -10,7 +10,7 @@ import { publicPage } from '@/lib/server/seo'
 export async function generateMetadata({ params }: { params: Promise<{ locale: Locale }> }): Promise<Metadata> {
   const { locale } = await params
   const t = await getTranslations('create')
-  return publicPage('/new', { locale, title: t('title'), description: t('metaDescription') })
+  return publicPage('/new', { locale, title: t('metaTitle'), description: t('metaDescription') })
 }
 
 export default async function NewKhatmaPage() {

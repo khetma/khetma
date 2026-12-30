@@ -69,19 +69,20 @@ export async function allSavedKeys(account: string, limit: number): Promise<Keys
   return rows.map((row) => opened(account, row))
 }
 
-/** Keeps the given keys and leaves the other one as it was. */
-export async function saveKeys(account: string, { slug, reader, organizer }: Keys): Promise<void> {
+/** Keeps the given keys and leaves the other one as it was. With `first`, a key that is already there stays. */
+export async function saveKeys(account: string, { slug, reader, organizer }: Keys, first = false): Promise<void> {
   const [khatma] = await query<{ id: string }>('SELECT id FROM khatmas WHERE slug = $1', [slug])
   if (!khatma) return
   await query(
     `INSERT INTO saved_khatmas (account_id, khatma_id, reader_key, organizer_key) VALUES ($1, $2, $3, $4)
      ON CONFLICT (account_id, khatma_id) DO UPDATE SET
-       reader_key = COALESCE(EXCLUDED.reader_key, saved_khatmas.reader_key),
+       reader_key = CASE WHEN $5 THEN COALESCE(saved_khatmas.reader_key, EXCLUDED.reader_key) ELSE COALESCE(EXCLUDED.reader_key, saved_khatmas.reader_key) END,
        organizer_key = COALESCE(EXCLUDED.organizer_key, saved_khatmas.organizer_key)`,
     [
       account, khatma.id,
       reader ? seal(reader, place(account, khatma.id, 'reader')) : null,
       organizer ? seal(organizer, place(account, khatma.id, 'organizer')) : null,
+      first,
     ],
   )
 }

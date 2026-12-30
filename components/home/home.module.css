@@ -71,9 +71,9 @@ h2 + .lead { margin-top: 10px; }
 
 .wall { margin-top: 22px; }
 .wall > p { min-height: 1.8em; margin-bottom: 18px; text-align: center; color: var(--gold); }
-.wall ul { display: grid; grid-template-columns: repeat(15, 1fr); gap: 12px 10px; }
+.wall > div { display: grid; grid-template-columns: repeat(15, 1fr); gap: 12px 10px; }
 .wall text { font-size: 25px; }
-.wall li:hover use:first-child { stroke: var(--gold); stroke-width: 2.5; }
+.wall > div > span:hover use:first-child { stroke: var(--gold); stroke-width: 2.5; }
 .open .glow { fill: url(#lit); stroke: none; }
 /* Once, on arrival. Someone who prefers less motion sees them already lit. */
 @media (prefers-reduced-motion: no-preference) {
@@ -177,7 +177,7 @@ h2 + .lead { margin-top: 10px; }
   .under { flex-direction: column; align-items: stretch; }
   .paste div, .paste input { flex: 1; }
   .note { text-align: start; }
-  .wall ul { grid-template-columns: repeat(10, 1fr); }
+  .wall > div { grid-template-columns: repeat(10, 1fr); }
   .how, .talk, .track, .memory { padding-top: 84px; }
   .mushaf { padding-block: 84px; }
   .leaf { order: 1; }
@@ -201,7 +201,7 @@ h2 + .lead { margin-top: 10px; }
   .paste { flex-direction: column; align-items: stretch; gap: 6px; }
   .paste div { flex: none; }
   .wall > p { font-size: 15px; }
-  .wall ul { gap: 8px 7px; }
+  .wall > div { gap: 8px 7px; }
   .box, .share { padding: 34px 20px; }
   .message, .mine { max-width: 95%; }
   .how ol { grid-template-columns: 1fr; gap: 26px; }

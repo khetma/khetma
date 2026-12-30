@@ -19,6 +19,9 @@ const UNITS = { hours: 60, days: 1440, weeks: 10_080 } as const
 /** Longest claim the database accepts is 60 days. */
 const MAX_HOLD = 86_400
 
+/** Today where the visitor is, as a date field writes it. */
+const today = () => new Date().toLocaleDateString('sv-SE')
+
 function Stepper({ text, big, more, less, onMore, onLess }: {
   text: string; big?: boolean; more: string; less: string; onMore: () => void; onLess: () => void
 }) {
@@ -60,7 +63,7 @@ export function CreateForm({ canList }: { canList: boolean }) {
     juz: t('noteJuz'),
     hizb: t('noteHizb'),
     page: t('notePage'),
-    custom: t('noteCustom', { n: digits(locale, partCount('custom', pages)) }),
+    custom: t('noteCustom', counted(locale, partCount('custom', pages))),
   }[split]
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -71,6 +74,7 @@ export function CreateForm({ canList }: { canList: boolean }) {
       nameRef.current?.focus()
       return
     }
+    if (!navigator.cookieEnabled) return setError({ field: 'form', text: app('cookies') })
     setError(null)
     form.set('name', name)
     form.set('gender', gender)
@@ -195,7 +199,9 @@ export function CreateForm({ canList }: { canList: boolean }) {
           <input
             id="date"
             type="date"
+            min={today()}
             value={date}
+            suppressHydrationWarning
             onChange={(event) => setDate(event.target.value)}
             onClick={(event) => {
               try { event.currentTarget.showPicker() } catch { /* the browser opens it by itself */ }

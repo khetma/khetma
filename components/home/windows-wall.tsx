@@ -12,16 +12,16 @@ export function WindowsWall({ hint, label, juzs }: { hint: string; label: string
   return (
     <div className={styles.wall}>
       <p aria-hidden="true">{pointed === null ? hint : juzs[pointed]!.range}</p>
-      <ul role="img" aria-label={label} onPointerLeave={() => setPointed(null)}>
+      <div role="img" aria-label={label} onPointerLeave={() => setPointed(null)}>
         {juzs.map((juz, i) => (
-          <li key={juz.n} onPointerEnter={() => setPointed(i)} style={{ '--delay': `${500 + ORDER[i]! * 110}ms` } as React.CSSProperties}>
+          <span key={juz.n} onPointerEnter={() => setPointed(i)} style={{ '--delay': `${500 + ORDER[i]! * 110}ms` } as React.CSSProperties}>
             <Window state="open">
               <use href="#window" className={styles.glow} />
               <text x="33" y="72">{juz.n}</text>
             </Window>
-          </li>
+          </span>
         ))}
-      </ul>
+      </div>
     </div>
   )
 }

@@ -14,7 +14,7 @@ export async function shareMessage(locale: Locale, khatma: KhatmaView) {
     t('greeting'),
     t('invite', { name: khatma.name, gender: khatma.gender }),
     t('how', { kind: khatma.split, time: time('within', duration(locale, khatma.holdMinutes)) }),
-    ...(khatma.targetDate ? [t('by', { date: longDate(locale, khatma.targetDate) })] : []),
+    ...(khatma.targetDate && Date.parse(khatma.targetDate) > Date.now() - 86_400_000 ? [t('by', { date: longDate(locale, khatma.targetDate) })] : []),
   ]
   const after = t('thanks')
   return { url, before, after, whatsapp: `https://wa.me/?text=${encodeURIComponent([...before, url, after].join('\n'))}` }

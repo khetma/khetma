@@ -1,9 +1,10 @@
 import 'server-only'
+import { contactPattern } from './check-env'
 
 /** Where people can write to whoever runs this site. Without it the contact and report links are hidden. */
 export function contactEmail(): string | null {
   const value = process.env.CONTACT_EMAIL?.trim() ?? ''
-  return /^[^\s@?&]+@[^\s@?&]+\.[^\s@?&]+$/.test(value) ? value : null
+  return contactPattern.test(value) ? value : null
 }
 
 const has = (name: string) => Boolean(process.env[name]?.trim())

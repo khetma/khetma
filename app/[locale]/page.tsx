@@ -20,12 +20,12 @@ const JUZS = Array.from({ length: 30 }, (_, i) => i + 1)
 const STEPS = [1, 2, 3, 4] as const
 const FACTS = [1, 2, 3] as const
 const MESSAGES = [1, 2, 3] as const
-const QUESTIONS = [1, 2, 3, 4, 5, 6] as const
+const QUESTIONS = [7, 1, 2, 3, 4, 5, 6] as const
 
 /** The example khatma page: made-up readers, with gaps where a juz is still open. */
 const READERS: Record<Locale, string[]> = {
-  ar: ['أحمد', 'فاطمة', 'محمد', 'مريم', 'خالد', 'أم يوسف', 'ياسين', 'سلمى', 'كريم', 'هدى', '', 'نور', 'عمر', 'ياسين', 'مريم', 'حسن', '', 'ليلى', 'منى', 'طارق', 'رضوى', '', 'سلمى', 'أحمد', '', 'إيمان', '', '', '', 'أم يوسف'],
-  en: ['Ahmad', 'Fatima', 'Mohamed', 'Maryam', 'Khaled', 'Yusuf', 'Yasin', 'Salma', 'Karim', 'Huda', '', 'Nour', 'Omar', 'Yasin', 'Maryam', 'Hasan', '', 'Layla', 'Mona', 'Tarek', 'Radwa', '', 'Salma', 'Ahmad', '', 'Iman', '', '', '', 'Yusuf'],
+  ar: ['أحمد', 'فاطمة', 'محمد', 'مريم', 'خالد', 'أم يوسف', 'ياسين', 'سلمى', 'كريم', 'هدى', '', 'نور', 'زياد', 'ياسين', 'مريم', 'حسن', '', 'ليلى', 'منى', 'طارق', 'رضوى', '', 'سلمى', 'أحمد', '', 'إيمان', '', '', '', 'أم يوسف'],
+  en: ['Ahmad', 'Fatima', 'Mohamed', 'Maryam', 'Khaled', 'Yusuf', 'Yasin', 'Salma', 'Karim', 'Huda', '', 'Nour', 'Ziad', 'Yasin', 'Maryam', 'Hasan', '', 'Layla', 'Mona', 'Tarek', 'Radwa', '', 'Salma', 'Ahmad', '', 'Iman', '', '', '', 'Yusuf'],
 }
 const READING = new Set([9, 13, 16, 19, 24])
 const CLAIMED_IN_CHAT = new Set([3, 5, 8, 9, 12, 17, 18, 21, 25, 30])
@@ -46,11 +46,12 @@ export default function HomePage() {
   })
   const about = {
     '@context': 'https://schema.org',
-    '@type': ['WebSite', 'WebApplication'],
+    '@type': locale === 'ar' ? ['WebSite', 'WebApplication'] : 'WebApplication',
     name: app('name'),
     // People also spell it this way when they search.
-    alternateName: locale === 'ar' ? ['Khetma', 'Khatma'] : ['ختمة', 'Khatma'],
-    url: `${appUrl()}/${locale}`,
+    alternateName: locale === 'ar' ? ['Khetma', 'khetma.app'] : ['ختمة', 'Khatma'],
+    // Search engines take the site's name from its bare address.
+    url: locale === 'ar' ? `${appUrl()}/` : `${appUrl()}/en`,
     description: t('metaDescription'),
     applicationCategory: 'LifestyleApplication',
     operatingSystem: 'Any',
@@ -210,6 +211,7 @@ export default function HomePage() {
 
       <footer className={styles.footer}>
         <a className="tap" href="https://tanzil.net" target="_blank" rel="noopener noreferrer">{t('mushafSource')}</a>
+        <Link className="tap" href="/new">{t('endStart')}</Link>
         {publicListOn() && <Link className="tap" href="/open">{t('navOpen')}</Link>}
         <Link className="tap" href="/privacy">{t('privacy')}</Link>
         <Link className="tap" href="/about">{t('about')}</Link>

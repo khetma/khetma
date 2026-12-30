@@ -7,12 +7,12 @@ import { hashSecret } from './tokens'
 /** private: only by link. waiting: its creator asked for the public page. refused: the answer was no. */
 export type Listing = 'private' | 'waiting' | 'public' | 'refused'
 
-/** Puts a khatma forward for the public page, or takes it off. */
+/** Puts a khatma forward for the public page, or takes it off. Only the family may offer the name to strangers. */
 export async function askListing(slug: string, organizer: string, wanted: boolean): Promise<boolean> {
   const rows = await query(
     `UPDATE khatmas SET listing_rev = listing_rev + 1,
             listing = CASE WHEN NOT $3 THEN 'private' WHEN listing = 'public' THEN 'public' ELSE 'waiting' END
-     WHERE slug = $1 AND organizer_key_hash = $2 AND status = 'active' RETURNING id`,
+     WHERE slug = $1 AND organizer_key_hash = $2 AND status = 'active' AND (trusted OR NOT $3) RETURNING id`,
     [slug, hashSecret(organizer), wanted],
   )
   pages.clear()
@@ -65,7 +65,7 @@ export async function toReview(listing: 'waiting' | 'public'): Promise<{ items: 
  */
 export async function review(seen: { slug: string; rev: number }[], answer: 'public' | 'refused'): Promise<number> {
   const rows = await query(
-    `UPDATE khatmas k SET listing = $3, listing_rev = k.listing_rev + 1
+    `UPDATE khatmas k SET listing = $3, was_public = k.was_public OR $3 = 'public', listing_rev = k.listing_rev + 1
      FROM unnest($1::text[], $2::int[]) AS seen (slug, rev)
      WHERE k.slug = seen.slug AND k.listing_rev = seen.rev AND k.status = 'active' AND k.listing = ANY($4::text[]) RETURNING k.id`,
     [seen.map((s) => s.slug), seen.map((s) => s.rev), answer, answer === 'public' ? ['waiting'] : ['waiting', 'public']],

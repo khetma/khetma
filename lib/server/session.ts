@@ -15,7 +15,7 @@ import { isSecret, khatmaSecret, newSecret } from './tokens'
  *  - kh_session: signed in. The keys are then kept in the account, not in cookies, so signing out
  *    leaves nothing behind on a shared computer
  */
-const READER = 'kh_reader'
+export const READER = 'kh_reader'
 const NAME = 'kh_name'
 const LIST = 'kh_list'
 const SESSION = 'kh_session'
@@ -74,9 +74,10 @@ export async function ensureReader(slug: string, name: string): Promise<string> 
   const key = await readerSecret(slug)
   const account = await currentAccount()
   if (account) {
-    const kept = key ?? newSecret()
-    await saveKeys(account.id, { slug, reader: kept })
-    return kept
+    if (key) return key
+    // Two tabs can get here together. Both have to use the key that was saved first.
+    await saveKeys(account.id, { slug, reader: newSecret() }, true)
+    return (await savedKeys(account.id, slug))!.reader!
   }
   jar.set(LIST, [slug, ...(await listed()).filter((other) => other !== slug)].slice(0, MY_LIMIT).join('.'), options())
   const own = (await readSecret(READER)) ?? newSecret()

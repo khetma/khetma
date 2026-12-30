@@ -62,6 +62,7 @@ export function ClaimSheet({ slug, split, holdMinutes, first, parts, moreOpen = 
       nameRef.current?.focus()
       return
     }
+    if (!navigator.cookieEnabled) return setError({ field: 'form', text: app('cookies') })
     setError(null)
     startTransition(async () => {
       try {
@@ -74,7 +75,7 @@ export function ClaimSheet({ slug, split, holdMinutes, first, parts, moreOpen = 
           const lost = result.taken.map((part) => part.n)
           setTaken({
             parts: [...(taken?.parts ?? []), ...lost],
-            reader: result.taken[0]?.reader ?? null,
+            reader: result.taken.at(-1)?.reader ?? null,
             instead: wanted.find((n) => !lost.includes(n)) ?? null,
           })
           router.refresh()

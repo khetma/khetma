@@ -4,8 +4,8 @@ import { calendarFile, remindAt } from '@/lib/calendar'
 import { digits } from '@/lib/format'
 import { partSchema, slugSchema } from '@/lib/schemas'
 import { appUrl } from '@/lib/server/env'
-import { getKhatma } from '@/lib/server/khatma.service'
-import { withinLimit } from '@/lib/server/rate-limit'
+import { getKhatma, isReaderKey } from '@/lib/server/khatma.service'
+import { keyWithinLimit } from '@/lib/server/rate-limit'
 import { readerSecret } from '@/lib/server/session'
 
 /** A calendar event that reminds a reader before their own claim runs out. */
@@ -17,8 +17,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const locale = isLocale(lang) ? lang : routing.defaultLocale
   if (!slug.success || !n.success) return new Response(null, { status: 404 })
   const reader = await readerSecret(slug.data)
-  if (!reader) return new Response(null, { status: 404 })
-  if (!(await withinLimit('update'))) return new Response(null, { status: 429 })
+  if (!reader || !(await isReaderKey(slug.data, reader))) return new Response(null, { status: 404 })
+  if (!(await keyWithinLimit('update', reader))) return new Response(null, { status: 429 })
   const khatma = await getKhatma(slug.data, { reader })
   const part = khatma?.parts[n.data - 1]
   if (khatma?.status !== 'active' || !part?.mine || part.minutesLeft === null) return new Response(null, { status: 404 })

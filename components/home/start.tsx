@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl'
 import { type FormEvent, useRef, useState } from 'react'
 import { useRouter } from '@/i18n/navigation'
 import { setDraftName, useDraftName } from '@/lib/draft-name'
-import { slugFromLink } from '@/lib/share-link'
+import { pathFromLink } from '@/lib/share-link'
 import styles from './home.module.css'
 
 /** The two ways in: name somebody and start, or open a link you were sent. */
@@ -22,8 +22,8 @@ export function Start() {
   }
   const open = (event: FormEvent) => {
     event.preventDefault()
-    const slug = slugFromLink(link)
-    if (slug) return router.push(`/k/${slug}`)
+    const path = pathFromLink(link)
+    if (path) return router.push(path)
     setNote('linkInvalid')
     linkRef.current?.focus()
   }
@@ -38,7 +38,7 @@ export function Start() {
           onChange={(event) => setDraftName(event.target.value)}
           onPaste={(event) => {
             const text = event.clipboardData.getData('text')
-            if (!text.includes('/k/') || !slugFromLink(text)) return
+            if (!text.includes('/k/') || !pathFromLink(text)) return
             event.preventDefault()
             setLink(text.trim())
             setNote('linkMoved')

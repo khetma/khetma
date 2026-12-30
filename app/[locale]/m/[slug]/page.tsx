@@ -8,6 +8,7 @@ import { RunningKhatmas } from '@/components/khatma/more-khatmas'
 import { PageFooter } from '@/components/khatma/page-footer'
 import { ShareButton } from '@/components/khatma/share-button'
 import { StartAnother } from '@/components/khatma/start-another'
+import { UserText } from '@/components/ui/user-text'
 import { Link } from '@/i18n/navigation'
 import { counted, dayAndYear, digits } from '@/lib/format'
 import { slugSchema } from '@/lib/schemas'
@@ -55,8 +56,8 @@ export default async function MemorialPage({ params, searchParams }: Props) {
       <Column className="gap-[30px] px-5 pt-2.5 pb-7 lg:shell lg:gap-14 lg:pt-[110px] lg:pb-20">
         <div className="flex flex-col items-center gap-2 text-center lg:flex-row lg:flex-wrap lg:items-end lg:gap-x-12 lg:gap-y-8 lg:text-start">
           <div className="flex min-w-0 flex-col items-center gap-2 lg:grow lg:basis-[420px] lg:items-start">
-          <h1 className={cn('font-display text-balance', 'lg:text-[clamp(44px,5vw,76px)] lg:leading-[1.4]', 'pt-[200px] lg:pt-[180px]', name.length > 26 ? 'text-[30px] leading-[44px]' : 'text-[42px] leading-[59px] ltr:text-[32px] ltr:leading-[46px]')}>{name}</h1>
-          <p className="font-display text-[22px] leading-9 text-balance text-soft lg:text-[29px] lg:leading-[48px] ltr:text-lg ltr:leading-7 lg:ltr:text-2xl lg:ltr:leading-9">{memorial.dua}</p>
+          <h1 className={cn('font-display text-balance', 'lg:text-[clamp(44px,5vw,76px)] lg:leading-[1.4]', 'pt-[200px] lg:pt-[180px]', name.length > 26 ? 'text-[30px] leading-[44px]' : 'text-[42px] leading-[59px] ltr:text-[32px] ltr:leading-[46px]')}><UserText>{name}</UserText></h1>
+          <p className="font-display text-[22px] leading-9 text-balance text-soft lg:text-[29px] lg:leading-[48px] ltr:text-lg ltr:leading-7 lg:ltr:text-2xl lg:ltr:leading-9"><UserText>{memorial.dua}</UserText></p>
           </div>
           <div className="hidden w-[460px] shrink-0 gap-3 lg:flex">{actions}</div>
         </div>

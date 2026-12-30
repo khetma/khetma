@@ -1,7 +1,7 @@
 'use client'
 
 import { useLocale, useTranslations } from 'next-intl'
-import { useEffect, useState, useTransition } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from 'react'
 import { finishAction, savePageAction } from '@/app/actions/khatma.actions'
 import { Button } from '@/components/ui/button'
 import { DownIcon, PlayIcon } from '@/components/ui/icons'
@@ -10,6 +10,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { useRouter } from '@/i18n/navigation'
 import { callAction } from '@/lib/call-action'
 import { digits } from '@/lib/format'
+import { setFinished } from '@/lib/just-finished'
 import { cn } from '@/lib/utils'
 import { MushafPage, type MushafBlock } from './mushaf-page'
 import { AyahSheet } from './ayah-sheet'
@@ -18,6 +19,9 @@ import { ReciterSheet, useReciters } from './reciter-sheet'
 
 /** Two facing pages fit from this width up. Matches Tailwind's `lg`. */
 const isWide = () => window.matchMedia('(width >= 64rem)').matches
+
+/** The page a button on the page before led to. */
+let turnedTo: number | null = null
 
 type Props = {
   slug: string
@@ -43,10 +47,24 @@ export function Reader({ slug, n, partName, offset, pages, audio, reciter: saved
   const [reciter, setReciter] = useState(savedReciter)
   const [choosing, setChoosing] = useState(false)
   const reciters = useReciters(audio, reciter)
-  const recitation = useRecitation(savedReciter, () => (isWide() ? sheets : sheets.slice(0, 1)).map(({ page, blocks }) => ({
+  const [turning, startTurning] = useTransition()
+  const placeOf = (at: number) => `${slug}/${n}/${at}`
+  const turnTo = (to: number) => {
+    turnedTo = to
+    startTurning(() => router.push(`/k/${slug}/read/${n}?p=${to + 1}`))
+    return placeOf(to)
+  }
+  const recitation = useRecitation(placeOf(offset), savedReciter, () => (isWide() ? sheets : sheets.slice(0, 1)).map(({ page, blocks }) => ({
     page,
     ayahs: blocks.flatMap((block) => block.ayahs.map((ayah) => ayah.key)),
-  })))
+  })), () => {
+    const to = offset + (isWide() ? 2 : 1)
+    return to < pages ? turnTo(to) : null
+  })
+  const go = (to: number) => {
+    const place = turnTo(to)
+    if (recitation.state === 'playing' || recitation.state === 'loading') recitation.carryTo(place)
+  }
   const chooseReciter = (id: number) => {
     document.cookie = `reciter=${id}; path=/; max-age=31536000; samesite=lax`
     setReciter(id)
@@ -63,14 +81,32 @@ export function Reader({ slug, n, partName, offset, pages, audio, reciter: saved
     callAction(() => savePageAction(slug, n, offset)).catch(() => undefined)
   }, [slug, n, offset])
 
-  const [turning, startTurning] = useTransition()
-  const go = (to: number) => startTurning(() => router.push(`/k/${slug}/read/${n}?p=${to + 1}`))
+  // The Quran font can arrive after the text, and every line would then move. The paper shows at once, the words with their font.
+  const paper = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const sheet = paper.current
+    const text = sheet?.querySelector('p')
+    if (!sheet || !text) return
+    const font = `23px ${getComputedStyle(text).fontFamily}`
+    const show = () => { sheet.dataset.ready = '' }
+    if (document.fonts.check(font, 'ٱ ')) show()
+    else void document.fonts.load(font, 'ٱ ').then(show, show)
+  }, [])
+
+  // Each page is a new one, so the button that was pressed is gone. Reading goes on at the top of the page.
+  useEffect(() => {
+    if (turnedTo === offset) document.querySelector<HTMLElement>('[data-sheet]')?.focus({ preventScroll: true })
+    turnedTo = null
+  }, [offset])
+
   const finish = () => {
     setConfirming(false)
     startTransition(async () => {
       try {
         const result = await callAction(() => finishAction(slug, n))
         if (!result) return setError(t('lost'))
+        if (result === 'rate_limited') return setError(app('rateLimited'))
+        setFinished(slug, n)
         router.push(result === 'completed' ? `/k/${slug}/done` : `/k/${slug}`)
         router.refresh()
       } catch {
@@ -95,9 +131,9 @@ export function Reader({ slug, n, partName, offset, pages, audio, reciter: saved
     <>
       <h1 className="sr-only">{partName}</h1>
       {audio && <p className="px-4 pb-2 text-center text-sm leading-6 text-muted">{t('ayahHint')}</p>}
-      <div dir="rtl" className="px-2.5 lg:mx-auto lg:grid lg:w-full lg:max-w-[1200px] lg:flex-1 lg:grid-cols-2 lg:px-10 lg:pt-2">
+      <div ref={paper} dir="rtl" className="await-font px-2.5 lg:mx-auto lg:grid lg:w-full lg:max-w-[1200px] lg:flex-1 lg:grid-cols-2 lg:px-10 lg:pt-2">
         {sheets.map((sheet, i) => (
-          <MushafPage key={sheet.page} {...sheet} playing={recitation.ayah} ayahLabel={(number) => t('ayahLabel', { number: digits(locale, number) })} onAyah={audio ? setPicked : undefined} className={i ? 'hidden lg:flex' : cn('flex', !facing && 'lg:col-span-2 lg:mx-auto lg:w-1/2')} />
+          <MushafPage key={sheet.page} {...sheet} label={t('pageOf', { page: digits(locale, offset + i + 1), total: digits(locale, pages) })} playing={recitation.ayah} ayahLabel={(number) => t('ayahLabel', { number: digits(locale, number) })} onAyah={audio ? setPicked : undefined} className={i ? 'hidden lg:flex' : cn('flex', !facing && 'lg:col-span-2 lg:mx-auto lg:w-1/2')} />
         ))}
       </div>
       {/* Wide screens: one slim row that stays in view, so it covers as little of the page as it can. */}
@@ -115,7 +151,6 @@ export function Reader({ slug, n, partName, offset, pages, audio, reciter: saved
         <div className="flex flex-wrap gap-2.5 lg:flex-nowrap lg:items-center">
           {audio && (
             <>
-              <audio {...recitation.audio} />
               <Button variant="outline" className="flex-1 gap-2.5 px-3 lg:min-h-11 lg:flex-none lg:px-7" aria-busy={recitation.state === 'loading'} disabled={recitation.state === 'loading'} onClick={recitation.toggle}>
                 <PlayIcon playing={recitation.state === 'playing'} />
                 {recitation.state === 'playing' ? t('pause') : t('listen')}

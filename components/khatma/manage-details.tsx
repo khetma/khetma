@@ -6,7 +6,9 @@ import { deleteKhatmaAction, removeNameAction, updateDetailsAction } from '@/app
 import { Button } from '@/components/ui/button'
 import { Choices } from '@/components/ui/choices'
 import { FieldError, fieldClass, Input } from '@/components/ui/field'
+import { UserText } from '@/components/ui/user-text'
 import { useRouter } from '@/i18n/navigation'
+import { cleanText } from '@/lib/clean-text'
 import { callAction } from '@/lib/call-action'
 import { cn } from '@/lib/utils'
 import { ConfirmButton } from './confirm-button'
@@ -26,7 +28,7 @@ export function EditDetails({ slug, ...saved }: { slug: string; name: string; ge
     if (!name.trim()) return setResult('empty')
     setResult(null)
     startTransition(async () => {
-      const clean = { name: name.trim(), gender, dua: dua.trim() }
+      const clean = { name: cleanText(name), gender, dua: cleanText(dua) }
       const ok = await callAction(() => updateDetailsAction(slug, clean)).catch(() => false)
       if (ok) {
         setName(clean.name)
@@ -65,7 +67,7 @@ export function NameRow({ slug, name }: { slug: string; name: string }) {
   const t = useTranslations('manage')
   return (
     <li className="flex items-center justify-between gap-3 border-t border-dotted border-line py-1.5">
-      <span dir="auto" className="min-w-0 truncate text-lg">{name}</span>
+      <span dir="auto" className="min-w-0 truncate text-lg"><UserText>{name}</UserText></span>
       <ConfirmButton
         variant="text"
         className="px-2 text-[15px] text-muted"

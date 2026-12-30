@@ -149,7 +149,10 @@
 }
 
 @layer base {
+  h1 { overflow-wrap: anywhere; }
   body {
+    /* A long name without spaces goes on to the next line instead of off the screen. */
+    overflow-wrap: break-word;
     background: var(--bg);
     color: var(--fg);
     font-family: var(--font-sans);
@@ -161,6 +164,9 @@
   }
   /* The page behind an open sheet stays put, and doesn't jump when its scrollbar goes. */
   html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
+  /* Quran text waits for its font, but never more than three seconds. */
+  .await-font:not([data-ready]) p { visibility: hidden; animation: show-text 0s 3s forwards; }
+  @keyframes show-text { to { visibility: visible; } }
   p { text-wrap: pretty; }
   ::selection { background: var(--gold); color: var(--bg); }
   button, [role='button'], label[for] { cursor: pointer; }

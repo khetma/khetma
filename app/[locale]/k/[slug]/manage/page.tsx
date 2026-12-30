@@ -2,14 +2,15 @@ import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import { Column, Hero, Page, TopBar } from '@/components/khatma/chrome'
 import { ListingChoice } from '@/components/khatma/listing-choice'
-import { CloseKhatma, ManageRow, Unlock } from '@/components/khatma/manage-actions'
+import { CloseKhatma, HideKey, ManageRow, Unlock } from '@/components/khatma/manage-actions'
 import { DeleteKhatma, EditDetails, NameRow } from '@/components/khatma/manage-details'
 import { StartMore } from '@/components/khatma/more-khatmas'
 import { ProgressBar } from '@/components/khatma/progress-bar'
 import { CopyButton } from '@/components/ui/copy-button'
+import { UserText } from '@/components/ui/user-text'
 import { digits, duration } from '@/lib/format'
 import { publicListOn } from '@/lib/server/env'
-import { khatmaUrl, loadKhatma, mayList, type SlugParams } from '@/lib/server/page'
+import { khatmaUrl, loadKhatma, type SlugParams } from '@/lib/server/page'
 import { PRIVATE } from '@/lib/server/seo'
 import { organizerKey } from '@/lib/server/session'
 
@@ -45,11 +46,12 @@ export default async function ManagePage({ params }: SlugParams) {
   const heading = 'font-display text-[27px] leading-10'
   return (
     <Page>
+      <HideKey />
       <Hero picture="arch" height="300px" wideHeight="440px" opacity={0.7} />
       <TopBar back={`/k/${slug}`} title={t('title')} />
       <Column className="gap-[30px] px-5 pt-28 pb-7 lg:shell lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:content-start lg:gap-x-20 lg:gap-y-12 lg:pt-[120px] lg:pb-20">
         <div className="flex flex-col gap-3.5 lg:col-span-2">
-          <h1 className="text-center font-display text-[38px] leading-[53px] text-balance lg:text-start lg:text-[60px] lg:leading-[84px] ltr:text-[28px] ltr:leading-10 lg:ltr:text-5xl lg:ltr:leading-[68px]">{khatma.name}</h1>
+          <h1 className="text-center font-display text-[38px] leading-[53px] text-balance lg:text-start lg:text-[60px] lg:leading-[84px] ltr:text-[28px] ltr:leading-10 lg:ltr:text-5xl lg:ltr:leading-[68px]"><UserText>{khatma.name}</UserText></h1>
           <p className="text-center text-[17px] leading-[26px] lg:text-start lg:text-xl">
             {active
               ? status('status', { doneCount: counts.done, readingCount: counts.reading, openCount: counts.open, done: num(counts.done), total: num(counts.total), reading: num(counts.reading), open: num(counts.open) })
@@ -101,8 +103,8 @@ export default async function ManagePage({ params }: SlugParams) {
           {/* The key sits after #, which browsers never send to a server or write to its logs. */}
           <CopyButton value={`${khatmaUrl(locale, slug)}/manage#${await organizerKey(slug)}`} label={t('keyCopy')} copied={share('copied')} outline />
         </section>
-        {active && <div className="border-t border-dotted border-gold pt-[22px]"><StartMore slug={slug} memorialSlug={khatma.memorialSlug} gender={khatma.gender} /></div>}
-        {active && publicListOn() && (khatma.canEdit || (await mayList(slug))) && (
+        {active && khatma.canEdit && <div className="border-t border-dotted border-gold pt-[22px]"><StartMore slug={slug} memorialSlug={khatma.memorialSlug} gender={khatma.gender} /></div>}
+        {active && publicListOn() && khatma.canEdit && (
           <section className="flex flex-col gap-2 border-t border-dotted border-gold pt-[22px]">
             <h2 className={heading}>{t('listingTitle')}</h2>
             <ListingChoice slug={slug} listing={khatma.listing} />

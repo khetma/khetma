@@ -20,7 +20,8 @@ export function ReviewList({ items, waiting }: { items: Item[]; waiting?: boolea
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
   const [failed, setFailed] = useState<'some' | 'all' | null>(null)
   const [pending, startTransition] = useTransition()
-  if (!items.length) return <p className="border-t border-dotted border-line py-6 text-[17px] text-soft">{waiting ? t('noneWaiting') : t('nonePublic')}</p>
+  const problem = <FieldError>{failed === 'all' ? app('error') : failed === 'some' && t('changed')}</FieldError>
+  if (!items.length) return <>{problem}<p className="border-t border-dotted border-line py-6 text-[17px] text-soft">{waiting ? t('noneWaiting') : t('nonePublic')}</p></>
 
   const answer = (decision: 'public' | 'refused') =>
     startTransition(async () => {
@@ -46,7 +47,7 @@ export function ReviewList({ items, waiting }: { items: Item[]; waiting?: boolea
         {waiting && <Button className="min-h-11 text-base" disabled={pending || !chosen.size} aria-busy={pending} onClick={() => answer('public')}>{t('approve')}</Button>}
         <Button variant="danger" className="min-h-11 text-base" disabled={pending || !chosen.size} aria-busy={pending} onClick={() => answer('refused')}>{waiting ? t('refuse') : t('remove')}</Button>
       </div>
-      <FieldError>{failed === 'all' ? app('error') : failed === 'some' && t('changed')}</FieldError>
+      {problem}
       <ul>
         {items.map((item) => (
           <li key={item.slug} className="flex items-start gap-3 border-b border-dotted border-line py-4">

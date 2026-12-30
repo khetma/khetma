@@ -18,14 +18,21 @@ try {
   const applied = new Set(rows.map((row) => row.name))
   for (const name of (await readdir(dir)).filter((file) => file.endsWith('.sql')).sort()) {
     if (applied.has(name)) continue
-    await client.query('BEGIN')
-    try {
-      await client.query(await readFile(path.join(dir, name), 'utf8'))
-      await client.query('INSERT INTO schema_migrations (name) VALUES ($1)', [name])
-      await client.query('COMMIT')
-    } catch (error) {
-      await client.query('ROLLBACK')
-      throw error
+    const sql = await readFile(path.join(dir, name), 'utf8')
+    for (let tries = 1; ; tries++) {
+      await client.query('BEGIN')
+      try {
+        // The previous version is still answering visitors. Waiting long for a table would make all of them wait behind us.
+        await client.query("SET LOCAL lock_timeout = '3s'")
+        await client.query(sql)
+        await client.query('INSERT INTO schema_migrations (name) VALUES ($1)', [name])
+        await client.query('COMMIT')
+        break
+      } catch (error) {
+        await client.query('ROLLBACK')
+        if (error.code !== '55P03' || tries === 10) throw error
+        await new Promise((resolve) => setTimeout(resolve, 1000))
+      }
     }
     console.log(`applied ${name}`)
   }

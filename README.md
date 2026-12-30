@@ -70,6 +70,8 @@ npm run remove -- <link>         # shows what a reported page holds
 npm run remove -- <link> --yes   # erases it for good
 ```
 
+Whoever is in `ADMIN_EMAILS` can do the same at `/admin`, and take off a single reader's name there.
+
 On the server, run `node scripts/stats.mjs` or `node scripts/remove.mjs` inside the container.
 
 ## How it works
@@ -80,10 +82,11 @@ On the server, run `node scripts/stats.mjs` or `node scripts/remove.mjs` inside 
 - **Another device:** WhatsApp opens links in a browser of its own, so a claim made there is unknown to Safari or Chrome. A reader can copy a private link that carries their claims in that one khatma to another browser. Each khatma has its own reader key, made from the browser's secret, so the link opens nothing else.
 - **Accounts** are optional (`lib/server/session.ts`). An account stores the same keys the cookies would hold, encrypted with `AUTH_SECRET`, so every permission check stays the one above and a copy of the database opens nothing. Signing in moves this browser's keys into the account, and signing out leaves none behind.
 - **Public page** (`/open`): private is the default. A creator asks, somebody in `ADMIN_EMAILS` answers at `/admin`, one by one or many at once. An answer counts only for the text that was read: correcting the name or prayer sends the khatma back to waiting.
-- **Names** can be taken off: readers remove their own and can put it back, and the organizer can correct the name of the deceased, remove a reader's name (which that reader can't put back), or delete the khatma. Only whoever made the first khatma for a person can change that person's name, because anyone with the link can start the next one.
-- **Several khatmas at once** can be read for one person (up to 20). The organizer can start another at any time, and anyone else once no part is left to claim.
+- **Names** can be taken off: readers remove their own and can put it back, and the organizer can correct the name of the deceased, remove a reader's name (which that reader can't put back unless they claim the part again), or delete the khatma. Only whoever made the first khatma for a person can change that person's name, because anyone with the link can start the next one.
+- **Several khatmas at once** can be read for one person (up to 20). Whoever made the first one can start another at any time, and anyone else once no part is left to claim. A khatma that was ever public shows strangers only other public ones.
 - **Many visitors:** an open khatma page asks a tiny `/api/khatma/…/version` address every 30 seconds and reloads only when something changed. Rate limits are per network address and set high enough for a mosque or a mobile carrier behind one address. To grow, run more copies of the container; they share nothing but Postgres.
 - **Search engines** get `/sitemap.xml`, `/robots.txt` and a share picture per language (`public/images/share-*.jpg`). Public pages are listed in `lib/server/seo.ts`.
+- **Clean-up** happens while the site is used (`lib/server/housekeeping.ts`): names on claims that ran out go after 30 days, and khatmas nobody read a part of go after 90 days, or after their end date if that is later.
 - **Links** carry a random 12-character id, because anyone with the link can see readers' names. Those pages ask search engines not to index them.
 - **Photos** of the deceased are not offered for now. The unused `memorials.photo` column is there for the day they are.
 - **Start page** drafts are kept in `design/home`. The app uses number 9.

@@ -57,7 +57,7 @@ describe.skipIf(!url)('claims', () => {
     const results = await Promise.all([
       service.claimParts(slug, [1, 2, 3], 'أحمد', newSecret()),
       service.claimParts(slug, [3, 2, 1], 'منى', newSecret()),
-      service.claimParts(slug, [3, 4], 'عمر', newSecret()),
+      service.claimParts(slug, [3, 4], 'زياد', newSecret()),
     ])
     const { counts, parts } = (await service.getKhatma(slug))!
     expect(counts.reading).toBe(results[2]!.ok ? 2 : 3)
@@ -74,6 +74,88 @@ describe.skipIf(!url)('claims', () => {
     expect((await service.claimParts(slug, [2], 'منى', next)).ok).toBe(true)
     expect(await service.finishPart(slug, 2, late)).toBeNull()
     expect(await part(slug, 2)).toMatchObject({ status: 'claimed', reader: 'منى' })
+  })
+
+  it('keeps the page of a reader who is late, and their right to read on', async () => {
+    const { slug } = await create()
+    const reader = newSecret()
+    await service.claimParts(slug, [1], 'أحمد', reader)
+    await service.savePage(slug, 1, reader, 7)
+    await expire(slug)
+    expect(await part(slug, 1, reader)).toMatchObject({ status: 'open', late: true, named: true, pageOffset: 7 })
+    expect(await part(slug, 1, newSecret())).toMatchObject({ late: false, named: false })
+    expect(await service.isReaderKey(slug, reader)).toBe(true)
+    expect(await service.isReaderKey(slug, newSecret())).toBe(false)
+    await service.claimParts(slug, [1], 'أحمد', reader)
+    expect(await part(slug, 1, reader)).toMatchObject({ status: 'claimed', late: false, pageOffset: 7 })
+    await expire(slug)
+    await service.claimParts(slug, [1], 'منى', newSecret())
+    expect((await part(slug, 1)).pageOffset).toBe(0)
+  })
+
+  it('erases khatmas nobody read a part of after 90 days, and no others', async () => {
+    const age = (slug: string, days: number) => db.query(`UPDATE khatmas SET created_at = now() - make_interval(days => $2) WHERE slug = $1`, [slug, days])
+    const [unread, young, planned, reading, read, mixed] = await Promise.all([create(), create(), create({ targetDate: '2999-01-01' }), create(), create(), create()])
+    const reader = newSecret()
+    await service.claimParts(reading.slug, [1], 'أحمد', reader)
+    await service.claimParts(read.slug, [1], 'أحمد', reader)
+    await service.finishPart(read.slug, 1, reader)
+    const { memorialSlug } = (await service.getKhatma(mixed.slug))!
+    const second = (await service.startAnother(memorialSlug, { organizers: [mixed.organizerKey] }))!
+    for (const { slug } of [unread, planned, reading, read, mixed]) await age(slug, 91)
+    await age(young.slug, 89)
+    const page = (await service.getKhatma(unread.slug))!.memorialSlug
+    expect(await service.forgetUnread()).toBe(2)
+    for (const { slug } of [unread, mixed]) expect(await service.getKhatma(slug)).toBeNull()
+    for (const { slug } of [young, planned, reading, read, second]) expect(await service.getKhatma(slug)).not.toBeNull()
+    expect(await service.getMemorial(page)).toBeNull()
+    expect(await service.getMemorial(memorialSlug)).not.toBeNull()
+    expect(await service.forgetUnread()).toBe(0)
+  })
+
+  it('never erases an old khatma that somebody is claiming at that moment', async () => {
+    for (let i = 0; i < 15; i++) {
+      const { slug } = await create()
+      await db.query(`UPDATE khatmas SET created_at = now() - interval '91 days' WHERE slug = $1`, [slug])
+      const [claim] = await Promise.all([service.claimParts(slug, [1], 'أحمد', newSecret()), service.forgetUnread()])
+      if (claim.ok) expect(await service.getKhatma(slug)).not.toBeNull()
+    }
+  })
+
+  it('removes a reported name or page, and nothing around it', async () => {
+    const moderation = await import('@/lib/server/moderation.service')
+    const first = await create()
+    const { memorialSlug } = (await service.getKhatma(first.slug))!
+    const second = (await service.startAnother(memorialSlug, { organizers: [first.organizerKey] }))!
+    const other = await create()
+    const reader = newSecret()
+    for (const { slug } of [first, second, other]) await service.claimParts(slug, [1], 'سيئ', reader)
+    await service.claimParts(first.slug, [2], 'منى', newSecret())
+    expect(await moderation.lookUp({ slug: 'zzzzzzzzzzzz' })).toBeNull()
+    expect(await moderation.lookUp({ kind: 'm', slug: first.slug })).toBeNull()
+    expect(await moderation.lookUp({ slug: first.slug })).toMatchObject({ kind: 'k', whole: false, names: ['سيئ', 'منى'] })
+    expect(await moderation.lookUp({ kind: 'm', slug: memorialSlug })).toMatchObject({ kind: 'm', whole: true, khatmas: [{ slug: first.slug }, { slug: second.slug }] })
+    expect(await moderation.removeReaderName({ kind: 'k', slug: first.slug }, 'سيئ')).toBe(true)
+    expect(await part(first.slug, 1, reader)).toMatchObject({ status: 'claimed', reader: null, canName: false })
+    expect(await part(second.slug, 1)).toMatchObject({ reader: 'سيئ' })
+    expect(await moderation.removePage({ kind: 'k', slug: first.slug })).toBe(true)
+    expect(await service.getKhatma(first.slug)).toBeNull()
+    expect(await service.getKhatma(second.slug)).not.toBeNull()
+    expect(await moderation.removePage({ kind: 'm', slug: memorialSlug })).toBe(true)
+    expect(await service.getKhatma(second.slug)).toBeNull()
+    expect(await service.getMemorial(memorialSlug)).toBeNull()
+    expect(await part(other.slug, 1)).toMatchObject({ reader: 'سيئ' })
+    expect(await moderation.removePage({ kind: 'k', slug: first.slug })).toBe(false)
+  })
+
+  it('forgets the name on a claim that ran out a month ago', async () => {
+    const { slug } = await create()
+    await service.claimParts(slug, [1, 2], 'أحمد', newSecret())
+    await db.query(`UPDATE parts SET expires_at = now() - interval '31 days' FROM khatmas k WHERE k.id = khatma_id AND k.slug = $1 AND n = 1`, [slug])
+    await service.forgetOldClaims()
+    const { rows } = await db.query('SELECT reader_name, reader_hash FROM parts p JOIN khatmas k ON k.id = p.khatma_id WHERE k.slug = $1 AND n < 3 ORDER BY n', [slug])
+    expect(rows[0]).toEqual({ reader_name: null, reader_hash: null })
+    expect(rows[1].reader_name).toBe('أحمد')
   })
 
   it('answers the same when somebody tries again after losing the first answer', async () => {
@@ -156,11 +238,11 @@ describe.skipIf(!url)('claims', () => {
     const { slug, organizerKey } = await create({ split: 'custom', pagesPerPart: 40, targetDate: '2999-01-01' })
     const { memorialSlug, counts } = (await service.getKhatma(slug))!
     const all = Array.from({ length: counts.total }, (_, i) => i + 1)
-    expect(await service.startAnother(memorialSlug, { slug, organizer: newSecret() })).toBeNull()
+    expect(await service.startAnother(memorialSlug, { from: slug, organizers: [newSecret()] })).toBeNull()
     // A key only counts for its own khatma, and only for the person it was made for.
     const stranger = await create()
-    expect(await service.startAnother(memorialSlug, { slug: stranger.slug, organizer: stranger.organizerKey })).toBeNull()
-    const second = (await service.startAnother(memorialSlug, { slug, organizer: organizerKey }))!
+    expect(await service.startAnother(memorialSlug, { from: stranger.slug, organizers: [stranger.organizerKey] })).toBeNull()
+    const second = (await service.startAnother(memorialSlug, { from: slug, organizers: [organizerKey] }))!
     expect(await service.getKhatma(second.slug)).toMatchObject({ memorialSlug, split: 'custom', targetDate: '2999-01-01', counts: { open: counts.total } })
     for (const n of all) await service.claimParts(slug, [n], 'أحمد', newSecret())
     let running = await service.runningKhatmas(memorialSlug)
@@ -175,8 +257,19 @@ describe.skipIf(!url)('claims', () => {
     await expire(slug)
     running = await service.runningKhatmas(memorialSlug)
     expect(running[0]).toMatchObject({ slug, open: counts.total, reading: 0 })
-    for (let i = running.length; i < service.MAX_RUNNING; i++) expect(await service.startAnother(memorialSlug, { slug, organizer: organizerKey })).not.toBeNull()
-    expect(await service.startAnother(memorialSlug, { slug, organizer: organizerKey })).toBeNull()
+    // Strangers can use up their own places, never the family's.
+    const TAKEN = `status = 'claimed', reader_hash = sha256('x'), expires_at = now() + interval '1 day'`
+    await db.query(`UPDATE parts SET ${TAKEN} FROM khatmas k JOIN memorials m ON m.id = k.memorial_id WHERE k.id = khatma_id AND m.slug = $1`, [memorialSlug])
+    const more = async (n: number, how?: Parameters<typeof service.startAnother>[1]) => {
+      for (let i = 0; i < n; i++) {
+        const next = (await service.startAnother(memorialSlug, how))!
+        await db.query(`UPDATE parts SET ${TAKEN} FROM khatmas k WHERE k.id = khatma_id AND k.slug = $1`, [next.slug])
+      }
+    }
+    await more(service.MAX_RUNNING - running.length)
+    expect(await service.startAnother(memorialSlug)).toBeNull()
+    await more(service.MAX_RUNNING, { from: slug, organizers: [organizerKey] })
+    expect(await service.startAnother(memorialSlug, { from: slug, organizers: [organizerKey] })).toBeNull()
   })
 
   it('changes the fingerprint when a part changes hands, and only then', async () => {
@@ -246,7 +339,14 @@ describe.skipIf(!url)('claims', () => {
     const second = (await service.startAnother(khatma.memorialSlug))!
     expect(await service.getKhatma(second.slug, { organizer: second.organizerKey })).toMatchObject({ isOrganizer: true, canEdit: false })
     expect(await service.updateDetails(second.slug, second.organizerKey, { ...details, name: 'x' })).toBe(false)
+    // Not even once the first one is deleted, and one they start next to it gets no more rights either.
+    const mine = (await service.startAnother(khatma.memorialSlug, { organizers: [first.organizerKey] }))!
+    expect(await service.deleteKhatma(first.slug, first.organizerKey)).toBe(true)
+    expect(await service.updateDetails(second.slug, second.organizerKey, { ...details, name: 'x' })).toBe(false)
+    expect(await service.startAnother(khatma.memorialSlug, { organizers: [second.organizerKey] })).toBeNull()
     expect((await service.getMemorial(khatma.memorialSlug))!.name).toBe('محمود حسن')
+    // Whoever made the first one is still trusted, through the next one they started.
+    expect(await service.updateDetails(mine.slug, mine.organizerKey, details)).toBe(true)
   })
 
   it('deletes a khatma, and the memorial only with its last one', async () => {
@@ -468,11 +568,28 @@ describe.skipIf(!url)('claims', () => {
       expect((await service.getKhatma(made[1]!.slug))!.listing).toBe('waiting')
     })
 
-    it('names the first khatma for a person, whose creator decides about strangers', async () => {
+    it('never leads strangers from a khatma that was public to the private ones', async () => {
+      const shared = await create({ listed: true })
+      const { memorialSlug } = (await service.getKhatma(shared.slug))!
+      const family = (await service.startAnother(memorialSlug, { organizers: [shared.organizerKey] }))!
+      const seen = async (organizer?: string) =>
+        service.visibleFrom((await service.getKhatma(shared.slug, { organizer }))!, await service.runningKhatmas(memorialSlug)).map((k) => k.slug)
+      expect(await seen()).toContain(family.slug)
+      await listing.review((await listing.toReview('waiting')).items.filter((i) => i.slug === shared.slug), 'public')
+      expect(await seen()).toEqual([shared.slug])
+      expect(await seen(shared.organizerKey)).toContain(family.slug)
+      // A correction, or taking it back, does not take the link away from those who have it.
+      await service.updateDetails(shared.slug, shared.organizerKey, { name: 'اسم', gender: 'm', dua: '' })
+      expect(await seen()).toEqual([])
+      await listing.askListing(shared.slug, shared.organizerKey, false)
+      expect(await seen()).toEqual([])
+    })
+
+    it('lets only the family offer a khatma to strangers', async () => {
       const first = await create()
       await service.closeKhatma(first.slug, first.organizerKey)
       const next = (await service.startAnother((await service.getKhatma(first.slug))!.memorialSlug))!
-      expect(await service.firstKhatma(next.slug)).toBe(first.slug)
+      expect(await listing.askListing(next.slug, next.organizerKey, true)).toBe(false)
       expect((await service.getKhatma(next.slug))!.listing).toBe('private')
     })
   })

@@ -3,9 +3,20 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly }
+    # A bad release is usually found and taken back within days. Security fixes don't wait.
+    cooldown: { default-days: 7 }
+    ignore:
+      # Follows the Node version in the Dockerfile.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       minor-and-patch:
         update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }

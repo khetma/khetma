@@ -2,6 +2,7 @@ import 'server-only'
 import { z } from 'zod'
 import { AUDIO_HOSTS } from '@/lib/security/csp'
 import { memo } from './memo'
+import { siteWithinLimit } from './rate-limit'
 
 /**
  * Recitation links and meanings from the Quran Foundation Content API. Their terms: credit them, the
@@ -51,13 +52,36 @@ async function signIn() {
 const accessToken = async () =>
   (await tokens.get('token', (token) => (token.expires_in - 60) * 1000, signIn)).access_token
 
+// They allow 300 requests a minute for the whole site. Past that nobody could listen.
+const PER_MINUTE = 250
+/** A request that failed is not tried again for this long, however many people ask. */
+const REST_MS = 30_000
+const failed = new Map<string, number>()
+let pausedUntil = 0
+
 async function request<T>(path: string, schema: z.ZodType<T>): Promise<T> {
+  if (Date.now() < Math.max(pausedUntil, failed.get(path) ?? 0)) throw new Error('Quran Foundation is resting after a failure')
+  if (!(await siteWithinLimit('quran-foundation', PER_MINUTE))) throw new Error('Quran Foundation limit reached for this minute')
+  try {
+    return await send(path, schema, true)
+  } catch (error) {
+    if (failed.size > 1000) failed.clear()
+    failed.set(path, Date.now() + REST_MS)
+    throw error
+  }
+}
+
+async function send<T>(path: string, schema: z.ZodType<T>, again: boolean): Promise<T> {
   const response = await fetch(`${hosts().api}/content/api/v4${path}`, {
     headers: { 'x-auth-token': await accessToken(), 'x-client-id': process.env.QF_CLIENT_ID! },
     cache: 'no-store',
     signal: AbortSignal.timeout(8000),
   })
-  if (response.status === 401) tokens.forget('token')
+  if (response.status === 429) pausedUntil = Date.now() + 60_000
+  if (response.status === 401) {
+    tokens.forget('token')
+    if (again) return send(path, schema, false)
+  }
   if (!response.ok) throw new Error(`Quran Foundation request failed (${response.status})`)
   return schema.parse(await response.json())
 }

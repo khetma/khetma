@@ -6,7 +6,7 @@ import { PageFooter } from '@/components/khatma/page-footer'
 import { StartAnother } from '@/components/khatma/start-another'
 import { ButtonLink } from '@/components/ui/button'
 import { redirect } from '@/i18n/navigation'
-import { runningKhatmas, withRoom } from '@/lib/server/khatma.service'
+import { runningKhatmas, visibleFrom, withRoom } from '@/lib/server/khatma.service'
 import { loadKhatma, type SlugParams } from '@/lib/server/page'
 import { sharedPage } from '@/lib/server/seo'
 import { readerName } from '@/lib/server/session'
@@ -23,7 +23,7 @@ export default async function DonePage({ params }: SlugParams) {
   const khatma = await loadKhatma(slug)
   if (khatma.status !== 'completed') return redirect({ href: `/k/${slug}`, locale })
   const t = await getTranslations('done')
-  const activeSlug = withRoom(await runningKhatmas(khatma.memorialSlug))
+  const activeSlug = withRoom(visibleFrom(khatma, await runningKhatmas(khatma.memorialSlug)))
   const readers = [...new Set(khatma.parts.flatMap((part) => part.reader ?? []))].sort((a, b) => a.localeCompare(b, locale))
   return (
     <Page>
@@ -49,13 +49,20 @@ export default async function DonePage({ params }: SlugParams) {
         </div>
         </div>
         <div className="mt-auto flex flex-col gap-2.5 lg:mx-auto lg:mt-0 lg:grid lg:w-[640px] lg:grid-cols-2 lg:gap-3">
-          <StartAnother memorialSlug={khatma.memorialSlug} activeSlug={activeSlug} label={t('another', { gender: khatma.gender })} />
-          <ButtonLink variant="outline" href={`/m/${khatma.memorialSlug}`}>{t('memorial')}</ButtonLink>
+          {khatma.guarded ? (
+            // The person's page lists the family's private khatmas too.
+            <ButtonLink href={activeSlug ? `/k/${activeSlug}` : '/new'} arrow className="lg:col-span-2">{activeSlug ? t('openActive') : t('startOwn')}</ButtonLink>
+          ) : (
+            <>
+              <StartAnother memorialSlug={khatma.memorialSlug} from={slug} activeSlug={activeSlug} label={t('another', { gender: khatma.gender })} />
+              <ButtonLink variant="outline" href={`/m/${khatma.memorialSlug}`}>{t('memorial')}</ButtonLink>
+            </>
+          )}
         </div>
         <PageFooter
           path={`/${locale}/k/${slug}/done`}
           manage={khatma.isOrganizer && `/k/${slug}/manage`}
-          removeNameFrom={khatma.parts.some((part) => part.mine && part.reader) && slug}
+          removeNameFrom={khatma.parts.some((part) => part.named) && slug}
           addNameTo={khatma.parts.some((part) => part.canName) && { slug, savedName: await readerName(), listed: khatma.listing === 'public' }}
         />
       </Column>
