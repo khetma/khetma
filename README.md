@@ -16,7 +16,7 @@ Arabic first, with English. Dark and light themes.
 
 ## Run it
 
-You need Node 24 and Docker.
+You need Node 24 or newer, and Docker.
 
 ```bash
 cp .env.example .env.local
